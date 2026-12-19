@@ -179,6 +179,8 @@ export const NetworkPacketInspector: React.FC<NetworkPacketInspectorProps> = ({
   const [autoScroll, setAutoScroll] = useState<boolean>(true);
   const [displayFilter, setDisplayFilter] = useState<string>("");
   const [filterService, setFilterService] = useState<string>("ALL");
+  const [keywordQuery, setKeywordQuery] = useState<string>("");
+  const [severityFilter, setSeverityFilter] = useState<string>("ALL");
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     frame: true,
     eth: true,
@@ -455,9 +457,27 @@ export const NetworkPacketInspector: React.FC<NetworkPacketInspectorProps> = ({
         }
       }
 
+      // 3. Keyword Search Filter
+      if (keywordQuery.trim()) {
+        const q = keywordQuery.trim().toLowerCase();
+        const matchesKeyword =
+          p.sourceIp.toLowerCase().includes(q) ||
+          p.info.toLowerCase().includes(q) ||
+          p.protocol.toLowerCase().includes(q) ||
+          (p.payloadUtf8 && p.payloadUtf8.toLowerCase().includes(q)) ||
+          (p.dissectorData.honeypotMetadata.commandInjected && p.dissectorData.honeypotMetadata.commandInjected.toLowerCase().includes(q)) ||
+          (p.dissectorData.honeypotMetadata.trapName && p.dissectorData.honeypotMetadata.trapName.toLowerCase().includes(q));
+        if (!matchesKeyword) return false;
+      }
+
+      // 4. Severity Filter
+      if (severityFilter !== "ALL") {
+        if (p.threatLevel !== severityFilter) return false;
+      }
+
       return true;
     });
-  }, [packets, filterService, displayFilter]);
+  }, [packets, filterService, displayFilter, keywordQuery, severityFilter]);
 
   // Selected Packet
   const selectedPacket = useMemo(() => {
@@ -621,8 +641,8 @@ export const NetworkPacketInspector: React.FC<NetworkPacketInspectorProps> = ({
         </div>
       </div>
 
-      {/* 2. WIRESHARK DISPLAY FILTER BAR */}
-      <div className="bg-[#0a0f1d] border border-blue-500/20 rounded-xl p-3 shadow-xl space-y-2">
+      {/* 2. WIRESHARK DISPLAY FILTER BAR & KEYWORD/SEVERITY CONTROLS */}
+      <div className="bg-[#0a0f1d] border border-blue-500/20 rounded-xl p-3 shadow-xl space-y-2.5">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 text-xs text-slate-400 font-bold shrink-0">
             <Filter className="w-3.5 h-3.5 text-[#14f7ff]" />
@@ -652,9 +672,66 @@ export const NetworkPacketInspector: React.FC<NetworkPacketInspectorProps> = ({
           </div>
         </div>
 
+        {/* Keyword Search & Severity Filter Bar */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2 pt-1 border-t border-white/5">
+          {/* Keyword Search */}
+          <div className="md:col-span-7 flex items-center gap-2">
+            <div className="flex items-center gap-1 text-[11px] text-slate-400 font-bold shrink-0">
+              <Search className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Keyword Search:</span>
+            </div>
+            <div className="relative flex-1">
+              <input
+                type="text"
+                value={keywordQuery}
+                onChange={e => setKeywordQuery(e.target.value)}
+                placeholder="Search payloads, commands, IPs, or attack strings..."
+                className="w-full bg-[#040810] border border-white/10 focus:border-cyan-500/60 rounded-lg py-1 pl-3 pr-7 text-xs text-white placeholder-slate-500 outline-none"
+              />
+              {keywordQuery && (
+                <button
+                  onClick={() => setKeywordQuery("")}
+                  className="absolute right-2 top-1.5 text-slate-400 hover:text-white text-xs cursor-pointer"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Severity Filter */}
+          <div className="md:col-span-5 flex items-center justify-end gap-1.5">
+            <span className="text-[11px] text-slate-400 font-bold shrink-0">Severity:</span>
+            <div className="flex items-center gap-1">
+              {[
+                { id: "ALL", label: "All" },
+                { id: "INFO", label: "Info" },
+                { id: "WARN", label: "Warn" },
+                { id: "CRITICAL", label: "Critical" },
+              ].map(sev => (
+                <button
+                  key={sev.id}
+                  onClick={() => setSeverityFilter(sev.id)}
+                  className={`py-0.5 px-2 rounded text-[10px] font-bold border transition-all cursor-pointer ${
+                    severityFilter === sev.id
+                      ? sev.id === "CRITICAL"
+                        ? "bg-red-500/20 text-red-400 border-red-500/60 shadow-[0_0_8px_rgba(239,68,68,0.3)]"
+                        : sev.id === "WARN"
+                        ? "bg-amber-500/20 text-amber-400 border-amber-500/60 shadow-[0_0_8px_rgba(245,158,11,0.3)]"
+                        : "bg-cyan-500/20 text-cyan-300 border-cyan-500/60 shadow-[0_0_8px_rgba(6,182,212,0.3)]"
+                      : "bg-[#040810] text-slate-400 border-white/5 hover:border-white/20 hover:text-white"
+                  }`}
+                >
+                  {sev.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
         {/* Quick Filter Chips */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-          <span className="text-slate-500 uppercase font-bold mr-1">Quick Filters:</span>
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] pt-1 border-t border-white/5">
+          <span className="text-slate-500 uppercase font-bold mr-1">Quick Service Filters:</span>
           {[
             { id: "ALL", label: "All Traffic" },
             { id: "MALICIOUS", label: "⚠️ Malicious Traps Only" },

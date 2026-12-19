@@ -1,7 +1,8 @@
 {
-  "name": "react-example",
+  "name": "aegis-post-quantum-cybersecurity-suite",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Enterprise Post-Quantum Cryptography & Quantum AI Cybersecurity Suite",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",

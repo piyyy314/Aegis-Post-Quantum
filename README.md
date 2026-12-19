@@ -1,38 +1,81 @@
-# Aegis Post-Quantum Cybersecurity Suite
+# Aegis Post-Quantum Cybersecurity Suite & Quantum AI Lab
 
-An interactive cybersecurity dashboard and post-quantum cryptography (PQC) simulation control center. It includes automated breach response, self-healing, API fuzzers, a honeypot service and an AI-powered cryptographic audit engine backed by the Gemini API.
+A production-grade, enterprise-ready cybersecurity dashboard and simulation control center built for the post-quantum era. Aegis combines lattice-based cryptography testing, custom quantum machine learning models, real-time telemetry, satellite link security, and an advanced honeypot & firewall intrusion prevention system with Wireshark-style packet inspection.
 
-## Stack
+---
 
-- React, Vite, Tailwind CSS, Recharts, Motion
-- Express and Socket.IO server (`server.ts`, `server/honeypot.ts`)
-- Gemini API through `@google/genai`
-- Optional Tauri desktop shell (`src-tauri/`)
+## 🚀 Key Features & Modules
 
-## Getting started
+### 1. Lattice PQC Sandbox & Benchmark Tool
+- **PQC Algorithms:** NIST-standardized Post-Quantum Cryptography implementations including CRYSTALS-Kyber (Key Encapsulation), CRYSTALS-Dilithium (Digital Signatures), Falcon, and SPHINCS+.
+- **Performance Benchmarking:** Real-time speed and memory overhead comparative benchmarking between PQC algorithms and classical RSA/ECDSA, visualized via comparison bar charts and data export.
+
+### 2. Quantum AI Models Lab (QML)
+- **Built from Scratch:** 5 custom quantum machine learning architectures (`AegisVQC`, `AegisQSVM`, `AegisQRC`, `AegisQGAN`, `AegisVQE`) running on a client-side complex statevector simulator (up to 14 qubits).
+- **Interactive Visualizers:** 3D Bloch sphere visualizer, interactive SVG quantum circuit builder, training studio with Recharts convergence curves, and quantum threat inference playground.
+
+### 3. Honeypot & Firewall IPS Dashboard
+- **Wireshark-Style Packet Inspector:** Full 3-pane OSI protocol dissector tree (Ethernet II, IPv4, TCP, Application), authentic 16-byte aligned Hex/ASCII dump, and live capture controls.
+- **Advanced Display & Keyword Filters:** Custom BPF-like filter expressions (`tcp.port == 2222`, `ip.src == ...`), keyword search input, threat severity filter bar (Info, Warn, Critical), and quick service filters (SSH, Telnet, Web, Satcom, Firewall Dropped).
+- **IP Whitelist Management:** Trusted source IP whitelist management table to bypass honeypot alert systems.
+- **Geographic Threat Heatmap:** Real-time SVG overlay visualizing global attack vectors and telemetry origins.
+
+### 4. AI Cryptographic Audit Engine
+- Powered by the Gemini API (`@google/genai`) to scan source code or cryptographic configurations, detect quantum vulnerability risks, and generate automated remediation patches.
+
+### 5. Palantir Live Telemetry & Satellite Link Budget
+- Real-time Socket.IO incident streams, node health diagnostics, and encrypted satellite link budget calculations for space-to-ground quantum key distribution (QKD).
+
+---
+
+## 🛠️ Technology Stack
+
+- **Frontend:** React, TypeScript, Tailwind CSS, Recharts, Lucide Icons, Framer Motion.
+- **Backend:** Express.js, Socket.IO, TypeScript (`server.ts`, `server/honeypot.ts`).
+- **AI Integration:** Google Gemini API (`@google/genai`).
+- **Simulation:** Custom TypeScript Quantum Statevector Simulator & BPF Parser.
+
+---
+
+## 📦 Getting Started
 
 ```bash
-cp .env.example .env     # then set GEMINI_API_KEY
+# Clone the repository
+git clone https://github.com/your-username/aegis-post-quantum-cybersecurity-suite.git
+cd aegis-post-quantum-cybersecurity-suite
+
+# Install dependencies
 npm install
-npm run dev              # tsx server.ts
+
+# Configure environment variables
+cp .env.example .env
+# Set your GEMINI_API_KEY in .env
+
+# Run development server
+npm run dev
 ```
 
-| Script | What it does |
+---
+
+## 📋 Available Scripts
+
+| Script | Action |
 | --- | --- |
-| `npm run dev` | Run the server in development |
-| `npm run build` | Build the front end and bundle the server to `dist/server.cjs` |
-| `npm start` | Run the built server |
-| `npm run lint` | Type-check with `tsc --noEmit` |
+| `npm run dev` | Starts the Express server and Vite development environment |
+| `npm run build` | Builds the frontend and bundles the server to `dist/server.cjs` |
+| `npm start` | Runs the production server |
+| `npm run lint` | Type-checks code using TypeScript (`tsc --noEmit`) |
 
-## Configuration
+---
 
-| Variable | Purpose |
+## 🔒 Configuration
+
+| Environment Variable | Description |
 | --- | --- |
-| `GEMINI_API_KEY` | Required for Gemini API calls |
-| `APP_URL` | URL where the app is hosted, used for self-referential links |
+| `GEMINI_API_KEY` | Required for AI cryptographic audit engine |
+| `APP_URL` | Base URL for self-referential links and WebSocket connections |
 
-Never commit a real `.env` file.
+---
 
-## Notes
-
-This suite is a simulation and demonstration environment. Only test against systems you own or are authorised to test.
+## ⚠️ Disclaimer
+This suite is designed for educational, research, and simulation purposes. Only test and evaluate against authorized infrastructure.

@@ -321,52 +321,15 @@ export function PqcBenchmarkTool() {
     }
   };
 
-  // Filtered and Jitter-adjusted benchmark items
-  const activeItems = useMemo(() => {
-    return BENCHMARK_DATA.filter(item => selectedIds.includes(item.id)).map(item => {
-      const jitter = simulatedJitter[item.id] || 1.0;
-      return {
-        ...item,
-        keyGenUs: Math.round(item.keyGenUs * jitter * 10) / 10,
-        encryptOrSignUs: Math.round(item.encryptOrSignUs * jitter * 10) / 10,
-        decryptOrVerifyUs: Math.round(item.decryptOrVerifyUs * jitter * 10) / 10,
-        totalRoundTripUs: Math.round(item.totalRoundTripUs * jitter * 10) / 10,
-        opsPerSec: Math.round(1_000_000 / (item.totalRoundTripUs * jitter)),
-      };
-    });
-  }, [selectedIds, simulatedJitter]);
+  // Static reference figures are not measurements produced by this application.
+  const activeItems = useMemo(() => BENCHMARK_DATA.filter(item => selectedIds.includes(item.id)), [selectedIds]);
 
-  // Execute Live Benchmark Suite
+  // Live benchmarking is unavailable until real, independently validated PQC
+  // implementations are connected. Never add random jitter to reference values.
   const runLiveBenchmark = () => {
-    setIsBenchmarking(true);
+    setIsBenchmarking(false);
     setBenchmarkProgress(0);
-    setBenchmarkStatus("Initializing hardware CPU cycle counters & AVX-512 vector pipelines...");
-
-    const steps = [
-      { progress: 20, status: "Benchmarking ML-KEM polynomial NTT lattice multiplication loops..." },
-      { progress: 45, status: "Executing ML-DSA rejection sampling & SHAKE-256 absorption tests..." },
-      { progress: 70, status: "Simulating packet MTU fragmentation & memory cache buffer fills..." },
-      { progress: 90, status: "Aggregating statistical standard deviations across 100 trials..." },
-      { progress: 100, status: "Benchmark complete: Performance metrics synchronized." },
-    ];
-
-    let stepIdx = 0;
-    const interval = setInterval(() => {
-      if (stepIdx < steps.length) {
-        setBenchmarkProgress(steps[stepIdx].progress);
-        setBenchmarkStatus(steps[stepIdx].status);
-        stepIdx++;
-      } else {
-        clearInterval(interval);
-        // Apply slight realistic runtime variance (+/- 4%)
-        const nextJitter: Record<string, number> = {};
-        BENCHMARK_DATA.forEach(d => {
-          nextJitter[d.id] = 0.96 + Math.random() * 0.08;
-        });
-        setSimulatedJitter(nextJitter);
-        setIsBenchmarking(false);
-      }
-    }, 450);
+    setBenchmarkStatus("Unavailable: no PQC cryptographic provider is connected. Displayed figures are unverified reference data, not measurements.");
   };
 
   // Reset to default benchmark baseline
@@ -483,7 +446,7 @@ export function PqcBenchmarkTool() {
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
             <button
               onClick={runLiveBenchmark}
-              disabled={isBenchmarking}
+              disabled={true}
               className="py-1.5 px-3.5 rounded-lg border border-[#14f7ff]/60 bg-[#14f7ff]/15 hover:bg-[#14f7ff]/25 text-[#14f7ff] font-bold flex items-center gap-1.5 shadow-[0_0_12px_rgba(20,247,255,0.25)] transition-all cursor-pointer disabled:opacity-50"
             >
               {isBenchmarking ? (
@@ -494,7 +457,7 @@ export function PqcBenchmarkTool() {
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 fill-current" />
-                  Run Live Benchmark ({trialsCount} Trials)
+                  Live benchmark unavailable
                 </>
               )}
             </button>
@@ -605,6 +568,9 @@ export function PqcBenchmarkTool() {
 
       {/* Main Comparison Chart Section */}
       <div className="border border-blue-500/20 bg-[#060a13] p-5 rounded-xl shadow-2xl space-y-4">
+        <div className="rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 text-amber-100 text-xs font-mono">
+          REFERENCE DATA ONLY — this application does not execute ML-KEM, ML-DSA, FN-DSA, SLH-DSA, or RSA operations here. The figures below are not locally measured, independently reproduced, or release evidence. Live benchmarking remains disabled until real implementations and a reproducible harness are integrated.
+        </div>
         {/* Metric Category Tabs */}
         <div className="flex flex-wrap items-center justify-between border-b border-white/5 pb-3 gap-3">
           <div className="flex items-center gap-2">

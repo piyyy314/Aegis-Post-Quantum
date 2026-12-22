@@ -204,7 +204,7 @@ app.get("/api/firewall/rules", (req, res) => {
   res.json(firewall.getRules());
 });
 
-// Block IP manually or dynamically via system firewall (iptables, ufw, ip-route)
+// Record an application-level block request. Host firewall enforcement is disabled.
 app.post("/api/firewall/block", async (req, res) => {
   const { ip, reason, tool } = req.body;
   if (!ip) {
@@ -217,7 +217,7 @@ app.post("/api/firewall/block", async (req, res) => {
       reason || "Manual Operator Firewall Enforcement",
       tool || "iptables"
     );
-    res.json({ success: true, rule });
+    res.status(202).json({ success: false, recorded: true, enforced: false, message: "Recorded in the application ledger only; host firewall was not modified.", rule });
   } catch (error: any) {
     res.status(500).json({ error: error.message || "Failed to block IP" });
   }
@@ -232,7 +232,7 @@ app.post("/api/firewall/unban", async (req, res) => {
 
   try {
     const success = await firewall.unbanIp(ip);
-    res.json({ success, ip });
+    res.json({ success, ip, enforced: false, scope: "APPLICATION_LEDGER_ONLY" });
   } catch (error: any) {
     res.status(500).json({ error: error.message || "Failed to unban IP" });
   }
@@ -240,15 +240,24 @@ app.post("/api/firewall/unban", async (req, res) => {
 
 // Toggle auto-block on honeypot connection
 app.post("/api/firewall/toggle-autoblock", (req, res) => {
-  const { enabled } = req.body;
-  firewall.setAutoBlock(!!enabled);
-  res.json({ success: true, autoBlock: firewall.isAutoBlockEnabled() });
+  const { enabled } = req.body || {};
+  if (enabled === true) {
+    firewall.setAutoBlock(false);
+    return res.status(409).json({
+      success: false,
+      autoBlock: false,
+      enforced: false,
+      message: "Automatic host blocking is disabled until a separately reviewed privileged adapter is implemented."
+    });
+  }
+  firewall.setAutoBlock(false);
+  res.json({ success: true, autoBlock: false, enforced: false });
 });
 
 // Clear all active firewall rules
 app.post("/api/firewall/clear-all", (req, res) => {
   firewall.clearAllRules();
-  res.json({ success: true });
+  res.json({ success: true, enforced: false, scope: "APPLICATION_LEDGER_ONLY" });
 });
 
 // Simulate Honeypot Intrusion and Firewall Enforcement for interactive testing
@@ -262,7 +271,7 @@ app.post("/api/honeypot/simulate-attack", async (req, res) => {
       password,
       command
     });
-    res.json({ success: true, log, status: honeypot.getStatus() });
+    res.json({ success: true, provenance: "SIMULATION", log, status: honeypot.getStatus() });
   } catch (error: any) {
     res.status(500).json({ error: error.message || "Attack simulation failed" });
   }

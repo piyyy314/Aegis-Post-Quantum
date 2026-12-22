@@ -172,8 +172,7 @@ export class AegisQRC {
     const t1 = performance.now();
 
     const predictedClass = predVal >= 0 ? 1 : 0;
-    const prob = 1 / (1 + Math.exp(-Math.max(-8, Math.min(8, predVal * 2))));
-    const confidence = predictedClass === 1 ? prob : 1 - prob;
+    const confidence = 0.5; // No held-out calibration set is available.
 
     return {
       predictedClass,

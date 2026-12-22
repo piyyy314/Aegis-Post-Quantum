@@ -1,29 +1,36 @@
 # Dependency remediation
 
-This file records the dependency-resolution policy for the AEGIS remediation branch.
+The remediation branch now has a regenerated npm lockfile synchronized with `package.json`. The root package identity and all declared dependencies are present in the lockfile. The lockfile is generated with lifecycle scripts disabled and the CI workflow uses `npm ci`.
 
-## Patched transitive resolutions
+## Pinned transitive resolutions
 
-The package manifest uses npm overrides to force patched compatible resolutions for:
+The `overrides` in `package.json` and the regenerated `package-lock.json` currently resolve:
 
-| Package | Requested resolution |
+| Package | Locked version |
 |---|---:|
 | `qs` | `6.16.3` |
 | `ws` | `8.23.1` |
 | `proxy-addr` | `2.0.8` |
 | `engine.io` | `6.6.13` |
-| `body-parser` | `1.20.6` |
-| `protobufjs` | `7.6.5` |
+| `body-parser` | `2.4.0` |
+| `browserslist` | `4.28.7` |
+| `nanoid` | `3.3.18` |
+| `postcss` | `8.5.23` |
+| `socket.io-parser` | `4.2.7` |
+| `source-map-js` | `1.2.2` |
+| `baseline-browser-mapping` | `2.11.0` |
+| `protobufjs` | `8.8.0` |
+| `semver` | `6.3.2` |
 
-These overrides must be validated against the regenerated lockfile and the complete test/build pipeline. They do not, by themselves, establish that every advisory is resolved.
+These are dependency resolutions, not proof of complete security. The major overrides for `body-parser` and `protobufjs` require the full application checks and runtime compatibility review.
 
-## Explicitly unresolved
+## Audit caveat
 
-- `body-parser` 1.x has a separate high-severity advisory whose listed fix is in 2.x; the 1.20.6 override only addresses the compatible 1.x update. A migration to Express 5 / body-parser 2 requires a separate compatibility change and integration tests.
-- `protobufjs` 7.6.5 addresses the 7.x DoS advisory but does not include all fixes listed for 8.8.0. The major upgrade requires compatibility review.
-- `semver` 6.3.1 remains under investigation because the advisory's reported fixed-version metadata is inconsistent with the current dependency range. Do not blindly downgrade or force a major override.
-- Snyk code-analysis checks have returned errors in the connected repository contexts; those are not treated as clean results.
+A subsequent NPMScan repository audit returned the same old resolved versions that were present before the lockfile update, despite the current branch lockfile showing the versions above. Treat that audit result as stale/inconsistent until a fresh lockfile-aware scan confirms the graph. Do not describe the dependency tree as vulnerability-free based on this document.
 
-## Lockfile policy
+## Remaining verification
 
-The lockfile must be generated from the checked-in manifest with lifecycle scripts disabled, reviewed, and committed. CI must use `npm ci` once the committed lockfile is synchronized.
+- Confirm the `npm ci`, test, TypeScript, and production-build workflow passes against the synchronized lockfile.
+- Reconcile Snyk's code-analysis errors and security-check results.
+- Review the two lifecycle-script signals from the partial 100-package detail scan.
+- Run an up-to-date dependency audit against the exact lockfile commit.

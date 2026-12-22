@@ -179,8 +179,7 @@ io.on("connection", (socket) => {
       type: "SIMULATED_DECRYPTION_EVENT",
       provenance: "SIMULATION",
       message: `SIMULATION ONLY: operator-triggered demo event with ${packets} synthetic TLS handshake records. No decryption attempt was observed or blocked.`,
-      severity: "WARN",
-      provenance: "SIMULATION"
+      severity: "WARN"
     });
   });
 

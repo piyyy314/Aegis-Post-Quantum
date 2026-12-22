@@ -101,23 +101,21 @@ export class AegisVQE {
     this.zeroVectorPenalty = G.reduce((sum, row) =>
       sum + row.reduce((rowSum, value) => rowSum + Math.abs(value), 0), 0) + 1;
 
-    // Expand x^T G x = sum_{i,j} G_ij (1 - Z_i)/2 * (1 - Z_j)/2
-    // = 1/4 * sum_{i,j} G_ij [1 - Z_i - Z_j + Z_i Z_j]
+    // For binary x_i, x_i^2 = x_i. Expand diagonal and off-diagonal terms
+    // separately to avoid treating Z_i^2 as an independent coupling.
     let offset = 0;
     this.h_coeffs = new Array(n).fill(0);
     this.J_couplings = Array.from({ length: n }, () => new Array(n).fill(0));
 
     for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
-        const g = G[i][j];
-        offset += 0.25 * g;
-
-        this.h_coeffs[i] -= 0.25 * g;
-        this.h_coeffs[j] -= 0.25 * g;
-
-        if (i < j) {
-          this.J_couplings[i][j] += 0.25 * (G[i][j] + G[j][i]);
-        }
+      offset += 0.5 * G[i][i];
+      this.h_coeffs[i] -= 0.5 * G[i][i];
+      for (let j = i + 1; j < n; j++) {
+        const coupling = 0.5 * G[i][j];
+        offset += coupling;
+        this.h_coeffs[i] -= coupling;
+        this.h_coeffs[j] -= coupling;
+        this.J_couplings[i][j] = coupling;
       }
     }
 

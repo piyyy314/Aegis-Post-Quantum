@@ -21,7 +21,7 @@ export interface QuantumModelDescriptor {
 export interface TrainingEpochMetric {
   epoch: number;
   loss: number;
-  accuracy: number;
+  accuracy?: number;
   entanglementEntropy: number;
   gradientNorm: number;
   fidelity?: number;

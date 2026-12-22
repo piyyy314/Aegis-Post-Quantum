@@ -122,7 +122,7 @@ try {
       }
     });
   }).catch(() => {
-    console.log(`[!] Ethers secure RPC offline at ${RPC_URL}. Fallback to simulated Secure Quantum Ledger.`);
+    console.log(`[!] Ethers secure RPC offline at ${RPC_URL}. No live RPC connection; no blockchain ledger is available.`);
     isRealRPC = false;
   });
 } catch (error) {
@@ -157,7 +157,7 @@ io.on("connection", (socket) => {
 
   // Broadcast current state to newly connected client
   socket.emit("status_update", {
-    rpcConfigured: Boolean(RPC_URL),
+    rpcConfigured: Boolean(process.env.SECURE_RPC_URL),
     provenance: isRealRPC ? "LIVE_SOURCE" : "UNAVAILABLE",
     isRealRPC: isRealRPC,
     uptime: process.uptime()
@@ -170,11 +170,15 @@ io.on("connection", (socket) => {
   });
 
   // Red team penetration alert triggers
-  socket.on("test_decryption", (data: { packetCount?: number }) => {
-    const packets = data?.packetCount || Math.floor(Math.random() * 20) + 5;
+  socket.on("test_decryption", (data: { packetCount?: number } = {}) => {
+    const requestedPackets = data?.packetCount ?? 10;
+    const packets = Number.isInteger(requestedPackets) && requestedPackets >= 1 && requestedPackets <= 1000
+      ? requestedPackets
+      : 10;
     io.emit("security_alert", {
-      type: "DECRYPTION_ATTEMPT",
-      message: `Aegis Quantum Firewall blocked interceptor trying to parse ${packets} TLS Handshake signatures.`,
+      type: "SIMULATED_DECRYPTION_EVENT",
+      provenance: "SIMULATION",
+      message: `SIMULATION ONLY: operator-triggered demo event with ${packets} synthetic TLS handshake records. No decryption attempt was observed or blocked.`,
       severity: "WARN",
       provenance: "SIMULATION"
     });

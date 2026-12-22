@@ -137,9 +137,9 @@ export function evaluateBpfFilter(packet: {
     let term = rawTerm.trim();
     if (!term) return false;
     let negate = false;
-    if (/^(not\\s+|!\\s*)/.test(term)) {
+    if (/^(not\s+|!\s*)/.test(term)) {
       negate = true;
-      term = term.replace(/^(not\\s+|!\\s*)/, "").trim();
+      term = term.replace(/^(not\s+|!\s*)/, "").trim();
     }
     const tokens = term.split(/\\s+/);
     let protocolQualifier: "tcp" | "udp" | null = null;

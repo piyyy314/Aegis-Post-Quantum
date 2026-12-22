@@ -605,14 +605,14 @@ export class HoneypotEngine {
               capturedPass = line || "password";
               state = "SHELL";
 
-              console.log(`[🪤 TELNET CREDENTIALS HARVESTED] User: '${capturedUser}' | Pass: '${capturedPass}' from ${cleanIp}`);
+              console.log(`[🪤 TELNET CREDENTIALS CAPTURED] User: ${capturedUser} | Password: [REDACTED] from ${cleanIp}`);
 
               // Trigger automated firewall block rule
               let ruleInfo = "";
               if (this.firewall.isAutoBlockEnabled() && cleanIp !== "127.0.0.1") {
                 const rule = await this.firewall.blockIp(
                   cleanIp,
-                  `Telnet Honeypot (Port 2323): Credential brute-force ('${capturedUser}:${capturedPass}')`,
+                  `Telnet Honeypot (Port 2323): Credential brute-force for user ${capturedUser}`,
                   "iptables"
                 );
                 ruleInfo = rule.commandExecuted;
@@ -624,8 +624,8 @@ export class HoneypotEngine {
                 sourceIp: cleanIp,
                 sourcePort: remotePort,
                 action: `Telnet Login Intercepted ('${capturedUser}')`,
-                credentials: { username: capturedUser, password: capturedPass },
-                payload: `User: ${capturedUser} | Pass: ${capturedPass}`,
+                credentials: { username: capturedUser, password: "[REDACTED]" },
+                payload: `User: ${capturedUser} | Pass: [REDACTED]`,
                 blocked: this.firewall.isBlocked(cleanIp),
                 firewallRule: ruleInfo,
                 severity: "CRITICAL"

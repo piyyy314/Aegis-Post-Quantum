@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Complex } from "../src/quantum-ai/core/Complex";
 import { QuantumState } from "../src/quantum-ai/core/QuantumState";
 import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
+import { isValidIp, sanitizeIp, FirewallManager } from "../server/honeypot";
 
 test("Bloch Y coordinate is positive for |+i>", () => {
   const a = 1 / Math.sqrt(2);
@@ -44,4 +45,22 @@ test("noise probability and initial-state dimensions are validated", () => {
 test("circuit rejects invalid qubit counts", () => {
   assert.throws(() => new QuantumCircuit(0), /1 to 14/);
   assert.throws(() => new QuantumCircuit(1.5), /1 to 14/);
+});
+
+test("IP validation rejects malformed input instead of substituting a firewall target", () => {
+  assert.equal(isValidIp("192.0.2.10"), true);
+  assert.equal(isValidIp("not-an-ip"), false);
+  assert.throws(() => sanitizeIp("not-an-ip"), /Invalid IP address/);
+});
+
+test("firewall manager defaults to no automatic blocking and no seeded rules", () => {
+  const manager = new FirewallManager();
+  assert.equal(manager.isAutoBlockEnabled(), false);
+  assert.equal(manager.getRules().length, 0);
+});
+
+test("SWAP contributes two-qubit depth but is not counted as a CNOT", () => {
+  const metrics = new QuantumCircuit(2).swap(0, 1).getMetrics();
+  assert.equal(metrics.circuitDepth, 1);
+  assert.equal(metrics.cnotCount, 0);
 });

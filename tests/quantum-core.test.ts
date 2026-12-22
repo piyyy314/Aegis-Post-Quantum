@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Complex } from "../src/quantum-ai/core/Complex";
 import { QuantumState } from "../src/quantum-ai/core/QuantumState";
 import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
-import { isValidIp, sanitizeIp, FirewallManager } from "../server/honeypot";
+import { isValidIp, sanitizeIp, FirewallManager, HoneypotEngine } from "../server/honeypot";
 import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
 import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
 import { AegisVQC } from "../src/quantum-ai/models/AegisVQC";
@@ -189,4 +189,16 @@ test("unenforced firewall records are not reported as blocked and can be cleared
     if (previous === undefined) delete process.env.AEGIS_ENABLE_HOST_FIREWALL;
     else process.env.AEGIS_ENABLE_HOST_FIREWALL = previous;
   }
+});
+test("simulated attacks never execute firewall actions and redact passwords", async () => {
+  const firewall = new FirewallManager();
+  const honeypot = new HoneypotEngine(firewall);
+  const entry = await honeypot.simulateAttack({ type: "ssh", ip: "192.0.2.77", username: "test-user", password: "dont-store-this" });
+  assert.equal(entry.source, "SIMULATION");
+  assert.equal(entry.executionStatus, "SIMULATED");
+  assert.equal(entry.blocked, false);
+  assert.equal(entry.credentials?.password, "[REDACTED]");
+  assert.match(entry.firewallRule || "", /no host firewall command executed/);
+  assert.equal(firewall.getRules().length, 0);
+  assert.equal(entry.payload?.includes("dont-store-this"), false);
 });

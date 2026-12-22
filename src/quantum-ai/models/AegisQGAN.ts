@@ -32,7 +32,7 @@ export class AegisQGAN {
     this.genParams = Array.from({ length: totalGenParams }, (_, index) => Math.sin((index + 1) * 0.754877666) * Math.PI / 2);
 
     // Discriminator takes numQubits expectation features
-    this.discWeights = Array.from({ length: numQubits }, () => (Math.random() - 0.5) * 0.5);
+    this.discWeights = Array.from({ length: numQubits }, (_, index) => Math.cos((index + 1) * 0.569840291) * 0.25);
     this.discBias = 0;
   }
 

@@ -277,9 +277,9 @@ app.post("/api/firewall/toggle-autoblock", (req, res) => {
 });
 
 // Clear all active firewall rules
-app.post("/api/firewall/clear-all", (req, res) => {
-  firewall.clearAllRules();
-  res.json({ success: true });
+app.post("/api/firewall/clear-all", async (_req, res) => {
+  const result = await firewall.clearAllRules();
+  res.status(result.failed ? 207 : 200).json({ success: result.failed === 0, ...result });
 });
 
 // Simulate Honeypot Intrusion and Firewall Enforcement for interactive testing

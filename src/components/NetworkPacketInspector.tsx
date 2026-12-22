@@ -540,6 +540,9 @@ export const NetworkPacketInspector: React.FC<NetworkPacketInspectorProps> = ({
 
   return (
     <div className="space-y-4 font-mono select-none">
+      <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-3 text-xs font-mono text-amber-200">
+        SIMULATED PACKET FEED — packets, endpoints, credentials, and timing are generated fixtures. No NIC, pcap, socket, or live network capture is connected.
+      </div>
       {/* 1. WIRESHARK TOP CONTROL TOOLBAR */}
       <div className="bg-[#0a0f1d] border border-blue-500/25 rounded-xl p-3.5 shadow-2xl flex flex-wrap items-center justify-between gap-3 text-xs">
         {/* Play / Pause / Clear / Burst */}
@@ -551,12 +554,12 @@ export const NetworkPacketInspector: React.FC<NetworkPacketInspectorProps> = ({
                 ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/50 shadow-[0_0_12px_rgba(16,185,129,0.25)]"
                 : "bg-red-500/20 text-red-400 border-red-500/50 shadow-[0_0_12px_rgba(239,68,68,0.25)]"
             }`}
-            title={isCapturing ? "Pause Live Capture" : "Resume Live Capture"}
+            title={isCapturing ? "Pause Simulated Feed" : "Resume Simulated Feed"}
           >
             {isCapturing ? (
               <>
                 <Pause className="w-3.5 h-3.5 fill-current" />
-                <span>Capturing eth0</span>
+                <span>SIMULATION FEED</span>
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping ml-1" />
               </>
             ) : (

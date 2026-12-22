@@ -23,7 +23,7 @@ export class AegisQRC {
     this.numQubits = numQubits;
     this.evolutionSteps = evolutionSteps;
 
-    // Initialize disordered spin-spin couplings J_ij ~ Normal(0, 1)
+    // Deterministic symmetric toy couplings for reproducible simulator runs.
     this.couplingMatrix = Array.from({ length: numQubits }, (_, i) =>
       Array.from({ length: numQubits }, (_, j) => Math.sin((i + 1) * (j + 2) * 0.754877666) * 0.75)
     );

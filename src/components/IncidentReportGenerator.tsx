@@ -104,7 +104,7 @@ export function IncidentReportGenerator({
 
   // Generation status states
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [forensicHash, setForensicHash] = useState<string>("");
+  const [metadataDigest, setMetadataDigest] = useState<string>("");
   const [copiedHash, setCopiedHash] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -124,7 +124,7 @@ export function IncidentReportGenerator({
         const mediumCount = active.filter((item) => item.severity === "MEDIUM" || item.severity === "LOW").length;
         const remediatedCount = entry.vulnerabilities.filter((item) => item.isRemediated).length +
           (entry.remediationsPerformed?.length || 0);
-        const status: "CRITICAL" | "HIGH" | "NOMINAL" | "REMEDIATED FINDINGS" =
+        const status: "CRITICAL" | "HIGH" | "NOMINAL" | "REMEDIATED" =
           entry.overallRiskScore >= 70 ? "CRITICAL" : entry.overallRiskScore >= 35 ? "HIGH" : "NOMINAL";
         return {
           id: entry.id,
@@ -173,9 +173,9 @@ export function IncidentReportGenerator({
   }, [auditHistory, auditResult, effectiveAudit, targetSnippetName]);
 
 
-  // Compute live forensic checksum
+  // Compute live report metadata digest
   useEffect(() => {
-    computeReportHash(JSON.stringify({ incidentId, targetSystem, classification, audit: effectiveAudit })).then(setForensicHash);
+    computeReportHash(JSON.stringify({ incidentId, targetSystem, classification, audit: effectiveAudit })).then(setMetadataDigest);
   }, [incidentId, effectiveAudit, targetSystem, classification]);
 
   // Determine which image path is active based on selection
@@ -279,8 +279,8 @@ export function IncidentReportGenerator({
 
   // Copy forensic hash
   const handleCopyHash = () => {
-    if (!forensicHash) return;
-    navigator.clipboard.writeText(forensicHash);
+    if (!metadataDigest) return;
+    navigator.clipboard.writeText(metadataDigest);
     setCopiedHash(true);
     setTimeout(() => setCopiedHash(false), 2000);
   };
@@ -722,7 +722,7 @@ export function IncidentReportGenerator({
                           </div>
                           <div className="flex justify-between">
                             <span className="text-slate-400">INTEGRITY HASH:</span>
-                            <span className="text-slate-400 font-mono">{forensicHash.slice(0, 24)}...</span>
+                            <span className="text-slate-400 font-mono">{metadataDigest.slice(0, 24)}...</span>
                           </div>
                         </div>
                       </div>
@@ -1021,7 +1021,7 @@ export function IncidentReportGenerator({
 
                       <div className="border border-slate-300 bg-slate-50 p-2 rounded font-mono text-[7px] space-y-1">
                         <span className="font-bold text-slate-800 block">REPORT METADATA DIGEST (SHA-256):</span>
-                        <span className="text-slate-600 block break-all">{forensicHash}</span>
+                        <span className="text-slate-600 block break-all">{metadataDigest}</span>
                       </div>
 
                       {/* Sign-Off Blocks */}
@@ -1176,7 +1176,7 @@ export function IncidentReportGenerator({
                         { id: "timeline", label: "Session Vulnerability Timeline (Page 3)", checked: includeTimeline, set: setIncludeTimeline },
                         { id: "vuln", label: "Vulnerability Matrix (Page 4)", checked: includeVulnerabilities, set: setIncludeVulnerabilities },
                         { id: "roadmap", label: "NIST Roadmap (Page 5)", checked: includeRemediationPlan, set: setIncludeRemediationPlan },
-                        { id: "signoff", label: "Forensic Sign-Off (Page 5)", checked: includeSignOff, set: setIncludeSignOff },
+                        { id: "signoff", label: "Draft Review / Acknowledgment (Page 5)", checked: includeSignOff, set: setIncludeSignOff },
                       ].map((item) => (
                         <label key={item.id} className="flex items-center gap-2 text-slate-300 cursor-pointer select-none bg-[#060b17] p-2 rounded border border-white/5 hover:border-white/15">
                           <input
@@ -1202,7 +1202,7 @@ export function IncidentReportGenerator({
                 <Lock className="w-4 h-4 text-[#14f7ff]" />
                 <span className="text-slate-400 text-[10px]">SHA-256 Checksum:</span>
                 <code className="text-[#14f7ff] text-[10px] bg-black/50 px-2 py-0.5 rounded max-w-[140px] sm:max-w-[200px] truncate">
-                  {forensicHash}
+                  {metadataDigest}
                 </code>
                 <button
                   type="button"

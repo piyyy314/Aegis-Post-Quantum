@@ -1,5 +1,5 @@
 /**
- * AegisVQE: Variational Quantum Eigensolver for Post-Quantum Lattice Cryptanalysis
+ * AegisVQE: Variational optimization of a restricted binary subset-lattice objective
  * Maps a restricted binary subset-lattice objective into an Ising Hamiltonian (not general SVP):
  * H = sum_i h_i Z_i + sum_{i<j} J_ij Z_i Z_j
  * and optimizes variational quantum ansatz parameters to locate the ground state energy.
@@ -139,6 +139,7 @@ export class AegisVQE {
    * Perform one VQE optimization step using Parameter Shift Rule
    */
   trainEpoch(epochNum: number): TrainingEpochMetric {
+    if (!Number.isInteger(epochNum) || epochNum < 1) throw new Error("Epoch number must be a positive integer.");
     const shift = Math.PI / 2;
     const learningRate = 0.08;
     const original = [...this.parameters];
@@ -187,7 +188,7 @@ export class AegisVQE {
       vectorBitstring: this.bestStateVector,
       cryptanalysisRisk: this.bestStateVector
         ? "NOT_ASSESSED: heuristic binary subset candidate only; this is not a general SVP solver or a security evaluation."
-        : "NOT_RUN: no nonzero candidate state has been observed.",
+        : "NOT_RUN: no nonzero candidate state exceeded the simulation probability threshold.",
     };
   }
 }

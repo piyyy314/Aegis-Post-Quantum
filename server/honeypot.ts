@@ -485,14 +485,16 @@ export class HoneypotEngine {
             authAttempted = true;
 
             // Auto-firewall block
-            let ruleInfo = "";
+            let ruleInfo = "NOT ENFORCED — no host firewall action attempted";
+            let ruleStatus: HoneypotLogEntry["executionStatus"] = "NOT_ENFORCED";
             if (this.firewall.isAutoBlockEnabled() && cleanIp !== "127.0.0.1") {
               const rule = await this.firewall.blockIp(
                 cleanIp,
                 `SSH Honeypot (Port 2222): Unauthorized probe / brute-force authentication`,
                 "iptables"
               );
-              ruleInfo = rule.commandExecuted;
+              ruleStatus = rule.executionStatus;
+              ruleInfo = rule.executionStatus === "EXECUTED" ? rule.commandExecuted : `NOT ENFORCED — ${rule.commandExecuted}`;
             }
 
             this.recordLog({
@@ -505,6 +507,7 @@ export class HoneypotEngine {
               payload: printable.slice(0, 180) || `Raw byte payload (${data.length} bytes)`,
               blocked: this.firewall.isBlocked(cleanIp),
               firewallRule: ruleInfo,
+              executionStatus: ruleStatus,
               severity: "CRITICAL"
             });
 
@@ -609,14 +612,16 @@ export class HoneypotEngine {
               console.log(`[🪤 TELNET CREDENTIALS CAPTURED] User: ${capturedUser} | Password: [REDACTED] from ${cleanIp}`);
 
               // Trigger automated firewall block rule
-              let ruleInfo = "";
+              let ruleInfo = "NOT ENFORCED — no host firewall action attempted";
+            let ruleStatus: HoneypotLogEntry["executionStatus"] = "NOT_ENFORCED";
               if (this.firewall.isAutoBlockEnabled() && cleanIp !== "127.0.0.1") {
                 const rule = await this.firewall.blockIp(
                   cleanIp,
                   `Telnet Honeypot (Port 2323): Credential brute-force for user ${capturedUser}`,
                   "iptables"
                 );
-                ruleInfo = rule.commandExecuted;
+                ruleStatus = rule.executionStatus;
+                ruleInfo = rule.executionStatus === "EXECUTED" ? rule.commandExecuted : `NOT ENFORCED — ${rule.commandExecuted}`;
               }
 
               this.recordLog({
@@ -629,6 +634,7 @@ export class HoneypotEngine {
                 payload: `User: ${capturedUser} | Pass: [REDACTED]`,
                 blocked: this.firewall.isBlocked(cleanIp),
                 firewallRule: ruleInfo,
+                executionStatus: ruleStatus,
                 severity: "CRITICAL"
               });
 
@@ -762,29 +768,39 @@ export class HoneypotEngine {
         return next();
       }
 
-      const clientIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0] || req.socket.remoteAddress || "127.0.0.1";
+      // Do not trust client-supplied X-Forwarded-For for security decisions.
+      // Configure an explicit trusted-proxy chain before using forwarded addresses.
+      const clientIp = req.socket.remoteAddress || "127.0.0.1";
+      const cleanIp = clientIp.replace(/^::ffff:/, "").trim();
       const cleanIp = clientIp.replace(/^::ffff:/, "").trim();
 
       console.log(`[🪤 WEB HONEYPOT TRAP] ${req.method} ${req.path} probed by ${cleanIp}`);
 
-      let ruleInfo = "";
+      let ruleInfo = "NOT ENFORCED — no host firewall action attempted";
+            let ruleStatus: HoneypotLogEntry["executionStatus"] = "NOT_ENFORCED";
       if (this.firewall.isAutoBlockEnabled() && cleanIp !== "127.0.0.1") {
         const rule = await this.firewall.blockIp(
           cleanIp,
           `Web Decoy Honeypot: Probed '${req.path}' (Exfiltration / Scanner Vector)`,
           "iptables"
         );
-        ruleInfo = rule.commandExecuted;
+        ruleStatus = rule.executionStatus;
+        ruleInfo = rule.executionStatus === "EXECUTED" ? rule.commandExecuted : `NOT ENFORCED — ${rule.commandExecuted}`;
       }
 
+      const safeHeaders: Record<string, unknown> = { ...req.headers };
+      for (const header of ["authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key"]) {
+        if (safeHeaders[header]) safeHeaders[header] = "[REDACTED]";
+      }
       this.recordLog({
         service: "WEB",
         port: 3000,
         sourceIp: cleanIp,
         action: `HTTP ${req.method} request to decoy honeytoken: '${req.path}'`,
-        payload: `Path: ${req.path} | Headers: ${JSON.stringify(req.headers).slice(0, 140)}`,
+        payload: `Path: ${req.path} | Headers: ${JSON.stringify(safeHeaders).slice(0, 140)}`,
         blocked: this.firewall.isBlocked(cleanIp),
         firewallRule: ruleInfo,
+        executionStatus: ruleStatus,
         severity: "CRITICAL"
       });
 

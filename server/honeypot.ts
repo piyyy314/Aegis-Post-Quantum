@@ -301,7 +301,7 @@ export class HoneypotEngine {
       telnetOnline: !!this.telnetServer,
       telnetPort: this.telnetPort,
       webTrapsOnline: true,
-      telemetryMode: process.env.AEGIS_DEMO_MODE === "true" ? "SIMULATION" : "LIVE_EVENTS_ONLY",
+      telemetryMode: process.env.AEGIS_DEMO_MODE === "true" ? "SIMULATION" : (this.sshServer || this.telnetServer) ? "LIVE_HONEYPOT" : "WEB_TRAPS_ONLY",
       seededDemoRecords: process.env.AEGIS_DEMO_MODE === "true",
       totalConnectionsCaught: this.stats.totalConnections + this.logs.length,
       totalCredentialsHarvested: this.stats.totalCredentials,

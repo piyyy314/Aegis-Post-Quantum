@@ -8,6 +8,10 @@ on:
     branches:
       - main
 
+concurrency:
+  group: aegis-remediation-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 

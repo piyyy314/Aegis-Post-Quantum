@@ -336,37 +336,11 @@ export function PqcBenchmarkTool() {
     });
   }, [selectedIds, simulatedJitter]);
 
-  // Execute Live Benchmark Suite
+  // No PQC provider is wired into this component; never fabricate runtime measurements.
   const runLiveBenchmark = () => {
-    setIsBenchmarking(true);
+    setIsBenchmarking(false);
     setBenchmarkProgress(0);
-    setBenchmarkStatus("Initializing hardware CPU cycle counters & AVX-512 vector pipelines...");
-
-    const steps = [
-      { progress: 20, status: "Benchmarking ML-KEM polynomial NTT lattice multiplication loops..." },
-      { progress: 45, status: "Executing ML-DSA rejection sampling & SHAKE-256 absorption tests..." },
-      { progress: 70, status: "Simulating packet MTU fragmentation & memory cache buffer fills..." },
-      { progress: 90, status: "Aggregating statistical standard deviations across 100 trials..." },
-      { progress: 100, status: "Benchmark complete: Performance metrics synchronized." },
-    ];
-
-    let stepIdx = 0;
-    const interval = setInterval(() => {
-      if (stepIdx < steps.length) {
-        setBenchmarkProgress(steps[stepIdx].progress);
-        setBenchmarkStatus(steps[stepIdx].status);
-        stepIdx++;
-      } else {
-        clearInterval(interval);
-        // Apply slight realistic runtime variance (+/- 4%)
-        const nextJitter: Record<string, number> = {};
-        BENCHMARK_DATA.forEach(d => {
-          nextJitter[d.id] = 0.96 + Math.random() * 0.08;
-        });
-        setSimulatedJitter(nextJitter);
-        setIsBenchmarking(false);
-      }
-    }, 450);
+    setBenchmarkStatus("NOT MEASURED: this page displays static reference estimates and does not execute cryptographic operations.");
   };
 
   // Reset to default benchmark baseline
@@ -379,6 +353,7 @@ export function PqcBenchmarkTool() {
   // Export to CSV
   const exportCsv = () => {
     const headers = [
+      "Measurement Source",
       "Algorithm",
       "Type",
       "NIST Level",
@@ -396,6 +371,7 @@ export function PqcBenchmarkTool() {
     ];
 
     const rows = activeItems.map(item => [
+      "STATIC_REFERENCE_ESTIMATE_NOT_MEASURED",
       `"${item.name}"`,
       item.type,
       item.nistLevel,
@@ -462,6 +438,9 @@ export function PqcBenchmarkTool() {
 
   return (
     <div className="space-y-6 font-sans">
+      <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-3 text-xs font-mono text-amber-200">
+        NOT A LIVE BENCHMARK — the displayed values are static reference estimates. This component does not run ML-KEM/ML-DSA operations, collect timing samples, or measure memory. Do not cite its values as experimental results.
+      </div>
       {/* Top Banner and Preset Scenarios Bar */}
       <div className="border border-blue-500/20 bg-[#0a0f1d] p-5 rounded-xl shadow-2xl flex flex-col gap-4">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-white/5 pb-4">
@@ -471,11 +450,11 @@ export function PqcBenchmarkTool() {
                 <Zap className="w-4 h-4 text-[#14f7ff]" />
               </div>
               <h2 className="text-base font-mono font-bold text-white uppercase tracking-wider">
-                Lattice PQC Performance & Memory Benchmark Suite
+                Lattice PQC Reference Metrics
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Benchmark execution latency, memory footprint, key sizes, and MTU network overhead between Post-Quantum Cryptography implementations.
+              Static reference estimates for latency, memory footprint, key sizes, and MTU overhead. No cryptographic implementation is executed by this page.
             </p>
           </div>
 
@@ -494,7 +473,7 @@ export function PqcBenchmarkTool() {
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 fill-current" />
-                  Run Live Benchmark ({trialsCount} Trials)
+                  Live Benchmark Not Connected
                 </>
               )}
             </button>
@@ -748,7 +727,7 @@ export function PqcBenchmarkTool() {
           </div>
 
           <span className="text-[10px] text-slate-500 shrink-0">
-            Source: NIST FIPS 203 / 204 Evaluation Benchmark Matrix
+            Reference estimates only — not measured results. NIST FIPS 203/204 define standards, not these runtime measurements.
           </span>
         </div>
       </div>

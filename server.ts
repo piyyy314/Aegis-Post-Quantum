@@ -218,7 +218,7 @@ function requireOperatorAuth(req: express.Request, res: express.Response, next: 
 
 // Firewall controls and attack simulation require an explicit operator token.
 app.use("/api/firewall", requireOperatorAuth);
-app.use("/api/honeypot/simulate-attack", requireOperatorAuth);
+app.use("/api/honeypot", requireOperatorAuth);
 
 // Honeypot Status Endpoint
 app.get("/api/honeypot/status", (req, res) => {
@@ -773,12 +773,13 @@ async function startServer() {
     });
   }
 
-  httpServer.listen(PORT, process.env.AEGIS_BIND_ADDRESS || "127.0.0.1", () => {
-    console.log(`========================================================`);
-    console.log(`[+] PALANTIR DASHBOARD LIVE`);
-    console.log(`[+] Routing through shadow313 proxy on port ${PORT}...`);
-    console.log(`[+] Access UI at: http://127.0.0.1:${PORT}`);
-    console.log(`========================================================`);
+  const defaultBindAddress = process.env.K_SERVICE ? "0.0.0.0" : "127.0.0.1";
+  const bindAddress = process.env.AEGIS_BIND_ADDRESS || defaultBindAddress;
+  httpServer.listen(PORT, bindAddress, () => {
+    console.log("========================================================");
+    console.log("[+] AEGIS dashboard server started.");
+    console.log(`[+] Listening on ${bindAddress}:${PORT}`);
+    console.log("========================================================");
   });
 }
 

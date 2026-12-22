@@ -573,6 +573,11 @@ export const QuantumAiLab: React.FC = () => {
             onStepEpoch={stepTrainingEpoch}
             onResetTraining={() => {
               setIsTraining(false);
+              vqcRef.current = new AegisVQC({ numQubits, layers, topology, learningRate, noiseRate });
+              qsvmRef.current = new AegisQSVM(numQubits);
+              qrcRef.current = new AegisQRC(numQubits);
+              qganRef.current = new AegisQGAN(numQubits, layers);
+              vqeRef.current = new AegisVQE(numQubits, layers);
               setCurrentEpoch(0);
               setEpochHistory([
                 {

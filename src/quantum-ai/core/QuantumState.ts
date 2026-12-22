@@ -177,7 +177,7 @@ export class QuantumState {
   }
 
   /**
-   * Sample measurement outcomes (Monte Carlo simulation of physical detector)
+   * Sample measurement outcomes using the simulator's Monte Carlo measurement model
    */
   sampleMeasurements(shots: number = 1024): Record<string, number> {
     const probs = this.getProbabilities();

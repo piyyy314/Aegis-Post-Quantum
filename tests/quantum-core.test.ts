@@ -173,3 +173,20 @@ test("QGAN validates vectors and avoids a one-qubit self-controlled gate", () =>
   assert.ok(Number.isFinite(metric.loss));
   assert.ok(metric.accuracy >= 0 && metric.accuracy <= 100);
 });
+test("unenforced firewall records are not reported as blocked and can be cleared", async () => {
+  const previous = process.env.AEGIS_ENABLE_HOST_FIREWALL;
+  process.env.AEGIS_ENABLE_HOST_FIREWALL = "false";
+  try {
+    const manager = new FirewallManager();
+    const rule = await manager.blockIp("192.0.2.44", "unit-test rule");
+    assert.equal(rule.executionStatus, "NOT_ENFORCED");
+    assert.equal(rule.active, false);
+    assert.equal(manager.isBlocked("192.0.2.44"), false);
+    const result = await manager.clearAllRules();
+    assert.deepEqual(result, { cleared: 1, failed: 0 });
+    assert.equal(manager.getRules().length, 0);
+  } finally {
+    if (previous === undefined) delete process.env.AEGIS_ENABLE_HOST_FIREWALL;
+    else process.env.AEGIS_ENABLE_HOST_FIREWALL = previous;
+  }
+});

@@ -167,7 +167,7 @@ export interface InspectedPacket {
       trapName: string;
       credentialsCaptured?: { username?: string; password?: string };
       commandInjected?: string;
-      firewallAction: "BLOCKED_IPTABLES" | "HONEYPOT_DECOY_CAPTURED" | "NOMINAL";
+      firewallAction: "SIMULATED_BLOCK" | "HONEYPOT_DECOY_CAPTURED" | "NOMINAL";
       mitreAttackTactic: string;
     };
   };

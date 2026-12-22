@@ -116,7 +116,7 @@ export function KeyGenerator({ onKeyGenerated }: { onKeyGenerated?: () => void }
               ) : (
                 <>
                   <Key className="w-4 h-4" />
-                  Derive Quantum Keypair
+                  Keypair Provider Not Connected
                 </>
               )}
             </button>

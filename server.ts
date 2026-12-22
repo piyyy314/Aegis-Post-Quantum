@@ -673,25 +673,34 @@ app.get("/api/quantum-ai/models", (req, res) => {
 
 // AI Synthesis & Explanation for Quantum Circuit Telemetry
 app.post("/api/quantum-ai/explain", async (req, res) => {
-  const { modelId, numQubits, layers, expectation, confidence, threatDetected } = req.body;
+  const body = req.body || {};
+  const modelId = typeof body.modelId === "string" ? body.modelId.slice(0, 32) : "unknown";
+  const numQubits = body.numQubits ?? 4;
+  const layers = body.layers ?? 2;
+  const expectation = body.expectation;
+  const confidence = body.confidence;
+  const threatDetected = body.threatDetected;
 
-  let explanation = `Quantum model ${modelId?.toUpperCase() || "AegisVQC"} operating on ${numQubits || 4} qubits with ${layers || 2} variational layers evaluated input telemetry in a ${1 << (numQubits || 4)}-dimensional Hilbert space.`;
-  
-  if (threatDetected) {
-    explanation += ` Expectation value ${expectation ?? 0.85} indicates high non-classical periodicity correlated with active quantum cryptanalysis (confidence: ${Math.round((confidence || 0.95) * 100)}%). Immediate transition to NIST FIPS 203 (ML-KEM-1024) recommended.`;
-  } else {
-    explanation += ` Expectation value ${expectation ?? -0.65} confirms normal distribution consistent with benign TLS 1.3 traffic adhering to post-quantum compliance standards.`;
+  if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 14 ||
+      !Number.isInteger(layers) || layers < 1 || layers > 8) {
+    return res.status(400).json({ error: "numQubits must be 1-14 and layers must be 1-8." });
   }
+  if ((expectation !== undefined && !Number.isFinite(expectation)) ||
+      (confidence !== undefined && (!Number.isFinite(confidence) || confidence < 0 || confidence > 1))) {
+    return res.status(400).json({ error: "Expectation and confidence inputs must be finite; confidence must be in [0, 1]." });
+  }
+
+  let explanation = `Classical simulator diagnostic for model ${modelId}, ${numQubits} qubits, ${layers} layers, and a statevector dimension of ${2 ** numQubits}. Supplied expectation: ${expectation ?? "not provided"}. Supplied confidence: ${confidence ?? "not provided"} (uncalibrated). Caller threat flag: ${Boolean(threatDetected)} (unverified input, not a detection verdict). No live attack, QPU execution, or PQC compliance is established.`;
 
   if (process.env.GEMINI_API_KEY) {
     try {
       const aiClient = getAiClient();
-      const prompt = `You are the Aegis Quantum Defense Engine. Provide a 2-3 sentence technical briefing for a cybersecurity operator.
+      const prompt = `Explain these classical statevector simulator outputs for a technical reader. Do not assert an active threat, secure state, quantum advantage, QPU execution, or calibrated probability. The caller-supplied threat flag is unverified.
 Model: ${modelId}
-Qubits: ${numQubits} (Hilbert dimension 2^${numQubits} = ${1 << (numQubits || 4)})
-Verdict: ${threatDetected ? "CRITICAL THREAT DETECTED" : "NOMINAL / SECURE"}
-Confidence: ${Math.round((confidence || 0.95) * 100)}%
-Briefly explain the quantum mechanics rationale (e.g. quantum phase estimation, entanglement entropy, or fidelity overlap) and recommended mitigation.`;
+Qubits: ${numQubits}; layers: ${layers}; statevector dimension: ${2 ** numQubits}
+Expectation: ${expectation ?? "not provided"}
+Confidence score: ${confidence ?? "not provided"} (uncalibrated)
+Caller threat flag: ${Boolean(threatDetected)} (unverified)`;
 
       const aiCall = aiClient.models.generateContent({
         model: "gemini-2.5-flash",

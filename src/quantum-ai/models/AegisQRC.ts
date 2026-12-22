@@ -90,6 +90,7 @@ export class AegisQRC {
     trainingTimeMs: number;
     featureDimension: number;
     meanEntanglementEntropy: number;
+    loss: number;
   } {
     this.validateDataset(dataset);
     const t0 = performance.now();
@@ -136,6 +137,7 @@ export class AegisQRC {
 
     // Compute training accuracy
     let correct = 0;
+    let squaredError = 0;
     for (let k = 0; k < n; k++) {
       let predVal = 0;
       for (let i = 0; i < d; i++) {
@@ -143,6 +145,7 @@ export class AegisQRC {
       }
       const pred = predVal >= 0 ? 1 : 0;
       if (pred === dataset[k].label) correct++;
+      squaredError += Math.pow(predVal - Y[k], 2);
     }
 
     const t1 = performance.now();
@@ -152,6 +155,7 @@ export class AegisQRC {
       trainingTimeMs: Math.round((t1 - t0) * 100) / 100,
       featureDimension: d,
       meanEntanglementEntropy: entropyTotal / n,
+      loss: squaredError / n,
     };
   }
 

@@ -457,7 +457,7 @@ export const QuantumAiLab: React.FC = () => {
             onClick={() => setSubTab("exporter")}
             className="bg-[#14f7ff]/10 hover:bg-[#14f7ff]/20 border border-[#14f7ff]/40 text-[#14f7ff] py-1.5 px-3 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer font-bold text-[11px]"
           >
-            <FileCode className="w-3.5 h-3.5" /> Export QPU Code
+            <FileCode className="w-3.5 h-3.5" /> Export Simulator Circuit
           </button>
         </div>
       </div>

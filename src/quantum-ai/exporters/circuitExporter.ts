@@ -105,7 +105,7 @@ export class CircuitExporter {
     const lines: string[] = [
       `# ==============================================================================`,
       `# Aegis Quantum Defense Suite - PennyLane circuit export`,
-      `# Uses default.qubit classical simulation; this does not submit a hardware job.`,
+      `# Uses default.qubit classical simulator; this does not submit a hardware job.`,
       `# ==============================================================================`,
       `import pennylane as qml`,
       `from pennylane import numpy as np`,

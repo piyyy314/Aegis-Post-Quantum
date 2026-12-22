@@ -92,9 +92,10 @@ export function KeyGenerator({ onKeyGenerated }: { onKeyGenerated?: () => void }
 
             {/* Custom Seed Context */}
             <div>
-              <label className="block text-[#14f7ff] uppercase tracking-wider mb-2 font-bold text-[10px]">Root Entropy Seed Input</label>
+              <label className="block text-[#14f7ff] uppercase tracking-wider mb-2 font-bold text-[10px]">Seed Input (Inactive — Not Consumed)</label>
               <input
                 type="text"
+                disabled
                 value={seedBytes}
                 onChange={(e) => setSeedBytes(e.target.value)}
                 placeholder="Hex/String initialization seed"

@@ -294,3 +294,13 @@ test("application block ledger never claims host packet drops", async () => {
   assert.equal(rule.packetsDropped, 0);
   assert.equal(firewall.isBlocked("203.0.113.19"), true);
 });
+
+test("QuantumCircuit rejects invalid qubit counts and out-of-range instructions", () => {
+  assert.throws(() => new QuantumCircuit(0), /1 to 14 qubits/i);
+  const circuit = new QuantumCircuit(1);
+  (circuit as any).instructions.push({ id: "bad-target", type: "H", targets: [1] });
+  assert.throws(() => circuit.execute(), /invalid target qubit/i);
+  const controlled = new QuantumCircuit(1);
+  (controlled as any).instructions.push({ id: "self-cnot", type: "CNOT", controls: [0], targets: [0] });
+  assert.throws(() => controlled.execute(), /distinct control and target/i);
+});

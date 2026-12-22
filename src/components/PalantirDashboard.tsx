@@ -350,6 +350,7 @@ export function PalantirDashboard() {
           </div>
 
           <div className="w-full h-52 select-none min-w-0 min-h-0 relative">
+            {historicalAlerts.length === 0 && <div className="absolute inset-0 z-10 flex items-center justify-center text-center text-xs font-mono text-slate-400 pointer-events-none">No event records yet. The chart is intentionally empty until source-tagged events arrive.</div>}
             <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0} initialDimension={{ width: 500, height: 208 }}>
               <AreaChart data={getChartData()} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
                 <defs>

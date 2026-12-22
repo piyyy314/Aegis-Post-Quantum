@@ -57,7 +57,7 @@ export const GeographicThreatHeatmap: React.FC<GeographicThreatHeatmapProps> = (
   const [selectedGeoId, setSelectedGeoId] = useState<string | null>(null);
   const [hoveredGeoId, setHoveredGeoId] = useState<string | null>(null);
   // No geolocation provider is connected. Source IPs are not mapped to countries or coordinates.
-  const targetSvg = useMemo(() => null, []);
+  const targetSvg = useMemo<{ x: number; y: number } | null>(() => null, []);
 
   // Selected Threat Point
   const selectedPoint = useMemo(() => {
@@ -78,7 +78,7 @@ export const GeographicThreatHeatmap: React.FC<GeographicThreatHeatmapProps> = (
                 Geographic Threat Intelligence Heatmap
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                No trusted IP geolocation provider is connected. Source IP addresses are not mapped to countries or coordinates.
+                No trusted IP geolocation provider is connected. {logs.length} honeypot event records are available, but source IP addresses are not mapped to countries or coordinates.
               </p>
             </div>
           </div>

@@ -1,7 +1,6 @@
 /**
- * AegisQGAN: Quantum Generative Adversarial Network for PQC Stress-Testing
- * Quantum Generator produces synthetic quantum noise & lattice perturbation vectors,
- * while the Discriminator evaluates adversarial evasion potential in Post-Quantum Cryptography.
+ * AegisQGAN: Classical statevector-simulated generative adversarial experiment.
+ * It produces synthetic vectors for algorithm exploration; it does not validate PQC security or evasion resistance.
  */
 
 import { QuantumCircuit } from "../core/QuantumCircuit";

@@ -215,6 +215,24 @@ function requireOperatorAuth(req: express.Request, res: express.Response, next: 
   }
   next();
 }
+const aiRequestWindows = new Map<string, { startedAt: number; count: number }>();
+function limitExpensiveAiRequests(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const key = req.socket.remoteAddress || "unknown";
+  const now = Date.now();
+  const windowMs = 60_000;
+  const limit = 10;
+  let bucket = aiRequestWindows.get(key);
+  if (!bucket || now - bucket.startedAt >= windowMs) { bucket = { startedAt: now, count: 0 }; aiRequestWindows.set(key, bucket); }
+  if (bucket.count >= limit) {
+    res.setHeader("Retry-After", Math.ceil((windowMs - (now - bucket.startedAt)) / 1000));
+    return res.status(429).json({ error: "AI request rate limit exceeded. Try again shortly." });
+  }
+  bucket.count++;
+  if (aiRequestWindows.size > 10000) {
+    for (const [address, value] of aiRequestWindows) if (now - value.startedAt >= windowMs) aiRequestWindows.delete(address);
+  }
+  next();
+}
 
 // Firewall controls and attack simulation require an explicit operator token.
 app.use("/api/firewall", requireOperatorAuth);
@@ -564,7 +582,7 @@ app.get("/api/report/cover-assets", (_req, res) => {
 });
 
 // Incident Report - AI Executive Summary Enhancement
-app.post("/api/report/enhance-summary", async (req, res) => {
+app.post("/api/report/enhance-summary", limitExpensiveAiRequests, async (req, res) => {
   const { riskScore, vulnerabilities, targetSystem } = req.body;
   const isCriticalRisk = (riskScore || 0) >= 70;
   const fallbackSummary = `EXECUTIVE APPRAISAL: A targeted post-quantum cryptographic risk analysis on "${targetSystem || "Target Infrastructure"}" revealed a threat rating of ${riskScore || 85}%. ${isCriticalRisk ? "CRITICAL ACTION MANDATED: Cryptographic assets are vulnerable to Harvest-Now-Decrypt-Later (HNDL) quantum cryptanalysis. Shor's factorization will break asymmetric session keys." : "Moderate exposure detected; transition to hybrid key encapsulation (FIPS 203) recommended."} Immediate migration to NIST standardized post-quantum schemes (ML-KEM, ML-DSA) is ordered per NIST SP 800-224 directives.`;
@@ -607,7 +625,7 @@ Emphasize NIST SP 800-224 compliance, Shor's algorithm threat, Harvest-Now-Decry
 });
 
 // Incident Report - Custom AI Cover Image Generation Endpoint
-app.post("/api/report/generate-cover", async (req, res) => {
+app.post("/api/report/generate-cover", limitExpensiveAiRequests, async (req, res) => {
   const { prompt, riskScore, incidentId } = req.body;
   const score = riskScore || 50;
   let fallbackAsset = "/src/assets/images/elevated_risk_cover_1790134997166.jpg";
@@ -716,7 +734,7 @@ app.get("/api/quantum-ai/models", (req, res) => {
 });
 
 // AI Synthesis & Explanation for Quantum Circuit Telemetry
-app.post("/api/quantum-ai/explain", async (req, res) => {
+app.post("/api/quantum-ai/explain", limitExpensiveAiRequests, async (req, res) => {
   const { modelId, numQubits, layers, expectation, confidence, threatDetected } = req.body;
 
   let explanation = `Quantum model ${modelId?.toUpperCase() || "AegisVQC"} operating on ${numQubits || 4} qubits with ${layers || 2} variational layers evaluated input telemetry in a ${1 << (numQubits || 4)}-dimensional Hilbert space.`;

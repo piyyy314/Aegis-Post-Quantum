@@ -6,20 +6,22 @@ import dotenv from "dotenv";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import { ethers } from "ethers";
+import { timingSafeEqual } from "crypto";
 import { FirewallManager, HoneypotEngine } from "./server/honeypot";
 
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
+const allowedOrigins = (process.env.AEGIS_ALLOWED_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean);
 
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 
 // Initialize HTTP server and socket.io for real-time telemetry stream
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
   cors: {
-    origin: "*",
+    origin: allowedOrigins,
   },
 });
 
@@ -88,11 +90,14 @@ const broadcastSimulatedBlock = () => {
 };
 
 // Stream simulated blocks every 8 seconds when offline
-setInterval(() => {
-  if (!isRealRPC) {
-    broadcastSimulatedBlock();
-  }
-}, 8000);
+if (process.env.AEGIS_DEMO_MODE === "true") {
+  setInterval(() => {
+    if (!isRealRPC) {
+      const block = broadcastSimulatedBlock();
+      io.emit("telemetry_update", { ...block, source: "SIMULATION" });
+    }
+  }, 8000);
+}
 
 const SATCOM_INTERCEPT_EVENTS = [
   { type: "MITM_INTERCEPT", message: "PCKT_7877: TELNET CLNT -> SRV | Raw: 'show interface'", severity: "INFO" },
@@ -111,6 +116,7 @@ const SATCOM_INTERCEPT_EVENTS = [
 
 // Simulated Threat Intelligence Feed from Aegis
 let eventIndex = 0;
+if (process.env.AEGIS_DEMO_MODE === "true") {
 setInterval(() => {
   if (Math.random() > 0.4) {
     const event = SATCOM_INTERCEPT_EVENTS[eventIndex];
@@ -118,17 +124,20 @@ setInterval(() => {
     io.emit("security_alert", {
       type: event.type,
       message: event.message,
-      severity: event.severity
+      severity: event.severity,
+      source: "SIMULATION"
     });
   } else {
     const ping = Math.floor(Math.random() * 15) + 1;
     io.emit("security_alert", {
       type: "IDS_LOG",
       message: `Dropped ${ping} unauthorized packets at perimeter firewall.`,
-      severity: "INFO"
+      severity: "INFO",
+      source: "SIMULATION"
     });
   }
 }, 8000);
+}
 
 // Set up WebSocket connections
 io.on("connection", (socket) => {
@@ -136,12 +145,13 @@ io.on("connection", (socket) => {
 
   // Broadcast current state to newly connected client
   socket.emit("status_update", {
-    rpcUrl: RPC_URL,
     isRealRPC: isRealRPC,
+    telemetryMode: process.env.AEGIS_DEMO_MODE === "true" ? "SIMULATION_ENABLED" : "LIVE_ONLY",
     uptime: process.uptime()
   });
 
-  // Mine a manual test block on operator request
+  // Demo-only controls are disabled unless simulation mode is explicitly enabled.
+  if (process.env.AEGIS_DEMO_MODE === "true") {
   socket.on("mine_block", () => {
     const minedBlock = broadcastSimulatedBlock();
     socket.emit("mine_success", minedBlock);
@@ -156,6 +166,8 @@ io.on("connection", (socket) => {
       severity: "WARN"
     });
   });
+
+  }
 
   socket.on("disconnect", () => {
     console.log("[-] Dashboard UI disconnected.");
@@ -187,9 +199,25 @@ app.get("/api/config", (req, res) => {
   res.json({
     geminiConfigured: !!process.env.GEMINI_API_KEY,
     isRealRPC,
-    rpcUrl: RPC_URL
+    telemetryMode: process.env.AEGIS_DEMO_MODE === "true" ? "SIMULATION_ENABLED" : "LIVE_ONLY"
   });
 });
+
+function requireOperatorAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const configuredToken = process.env.AEGIS_OPERATOR_TOKEN;
+  const supplied = req.header("authorization")?.replace(/^Bearer\\s+/i, "") || "";
+  if (!configuredToken) return res.status(503).json({ error: "Operator actions are disabled: AEGIS_OPERATOR_TOKEN is not configured." });
+  const expected = Buffer.from(configuredToken);
+  const actual = Buffer.from(supplied);
+  if (expected.length === 0 || expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+    return res.status(401).json({ error: "Operator authentication required." });
+  }
+  next();
+}
+
+// Firewall controls and attack simulation require an explicit operator token.
+app.use("/api/firewall", requireOperatorAuth);
+app.use("/api/honeypot/simulate-attack", requireOperatorAuth);
 
 // Honeypot Status Endpoint
 app.get("/api/honeypot/status", (req, res) => {

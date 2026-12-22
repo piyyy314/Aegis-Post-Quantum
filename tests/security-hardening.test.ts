@@ -205,6 +205,9 @@ test("BPF-like filter evaluator rejects unsupported syntax and honors boolean pr
   assert.equal(evaluateBpfFilter(packet, "tcp dst port 2222 and tcp flags syn"), true);
   assert.equal(evaluateBpfFilter(packet, "src host 10.0.0.1 or src host 192.168.1.2 and dst port 2222"), true);
   assert.equal(evaluateBpfFilter(packet, "tcp and unknown expression"), false);
+  assert.equal(evaluateBpfFilter(packet, "not unknown expression"), false);
+  assert.equal(evaluateBpfFilter(packet, "not dst port 99999"), false);
+  assert.equal(evaluateBpfFilter(packet, "not src net 10.0.0.0/33"), false);
   assert.equal(evaluateBpfFilter(packet, "(tcp and dst port 2222)"), false);
   assert.equal(evaluateBpfFilter(packet, "dst port 99999"), false);
   assert.equal(evaluateBpfFilter(packet, "src net 10.0.0.0/8"), false);

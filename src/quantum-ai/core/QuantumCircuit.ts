@@ -298,7 +298,7 @@ export class QuantumCircuit {
     let cnotCount = 0;
 
     for (const inst of this.instructions) {
-      if (inst.type === "CNOT" || inst.type === "CZ" || inst.type === "CRy") {
+      if (inst.type === "CNOT" || inst.type === "CZ" || inst.type === "CRy" || inst.type === "SWAP") {
         cnotCount++;
         const c = inst.controls![0];
         const t = inst.targets[0];

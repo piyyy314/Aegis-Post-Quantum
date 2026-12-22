@@ -202,8 +202,9 @@ export class CircuitExporter {
     if (!circuit || !Number.isInteger(circuit.numQubits) || circuit.numQubits < 1) throw new Error("A valid quantum circuit is required for export.");
     for (const inst of circuit.instructions) {
       if (!Array.isArray(inst.targets) || inst.targets.length < 1 || inst.targets.some(target => !Number.isInteger(target) || target < 0 || target >= circuit.numQubits)) throw new Error("Invalid target index in circuit instruction " + inst.id + ".");
-      if (inst.type === "SWAP" && inst.targets.length !== 2) throw new Error("SWAP requires exactly two targets: " + inst.id + ".");
+      if (inst.type === "SWAP" && (inst.targets.length !== 2 || inst.targets[0] === inst.targets[1])) throw new Error("SWAP requires two distinct targets: " + inst.id + ".");
       const controlled = inst.type === "CNOT" || inst.type === "CZ" || inst.type === "CRy";
+      if (controlled && inst.targets.length !== 1) throw new Error("Controlled gates require exactly one target: " + inst.id + ".");
       if (controlled && (!inst.controls || inst.controls.length !== 1 || !Number.isInteger(inst.controls[0]) || inst.controls[0] < 0 || inst.controls[0] >= circuit.numQubits || inst.controls[0] === inst.targets[0])) throw new Error("Invalid control index in circuit instruction " + inst.id + ".");
       if ((inst.paramValue !== undefined && !Number.isFinite(inst.paramValue)) || (inst.paramName !== undefined && !circuit.parameters.has(inst.paramName))) throw new Error("Unresolved or non-finite parameter in circuit instruction " + inst.id + ".");
     }

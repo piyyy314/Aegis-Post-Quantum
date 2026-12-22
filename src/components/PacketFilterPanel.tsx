@@ -100,14 +100,20 @@ function ipv4ToUint32(ip: string): number | null {
   return (((octets[0] << 24) >>> 0) + (octets[1] << 16) + (octets[2] << 8) + octets[3]) >>> 0;
 }
 
-function ipv4CidrContains(address: string, cidr: string): boolean {
+function isValidIpv4Cidr(cidr: string): boolean {
   const [network, prefixText, ...extra] = cidr.split("/");
-  if (extra.length > 0) return false;
+  if (extra.length > 0 || ipv4ToUint32(network) === null) return false;
+  const prefix = prefixText === undefined ? 32 : Number(prefixText);
+  return Number.isInteger(prefix) && prefix >= 0 && prefix <= 32;
+}
+
+function ipv4CidrContains(address: string, cidr: string): boolean {
+  if (!isValidIpv4Cidr(cidr)) return false;
+  const [network, prefixText] = cidr.split("/");
   const addressValue = ipv4ToUint32(address);
   const networkValue = ipv4ToUint32(network);
   if (addressValue === null || networkValue === null) return false;
   const prefix = prefixText === undefined ? 32 : Number(prefixText);
-  if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) return false;
   const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
   return (addressValue & mask) === (networkValue & mask);
 }
@@ -137,34 +143,52 @@ export function evaluateBpfFilter(packet: {
     }
     const tokens = term.split(/\s+/);
     let matched = false;
+    let recognized = false;
 
     if (tokens.length === 3 && tokens[0] === "dst" && tokens[1] === "port") {
       const port = Number(tokens[2]);
-      matched = Number.isInteger(port) && port >= 0 && port <= 65535 && packet.destPort === port;
+      if (!Number.isInteger(port) || port < 0 || port > 65535) return false;
+      recognized = true;
+      matched = packet.destPort === port;
     } else if (tokens.length === 3 && tokens[0] === "src" && tokens[1] === "port") {
       const port = Number(tokens[2]);
-      matched = Number.isInteger(port) && port >= 0 && port <= 65535 && packet.sourcePort === port;
+      if (!Number.isInteger(port) || port < 0 || port > 65535) return false;
+      recognized = true;
+      matched = packet.sourcePort === port;
     } else if (tokens.length === 2 && tokens[0] === "port") {
       const port = Number(tokens[1]);
-      matched = Number.isInteger(port) && port >= 0 && port <= 65535 &&
-        (packet.destPort === port || packet.sourcePort === port);
+      if (!Number.isInteger(port) || port < 0 || port > 65535) return false;
+      recognized = true;
+      matched = packet.destPort === port || packet.sourcePort === port;
     } else if (tokens.length === 3 && tokens[0] === "src" && (tokens[1] === "host" || tokens[1] === "ip")) {
-      matched = ipv4ToUint32(packet.sourceIp) !== null && packet.sourceIp === tokens[2];
+      if (ipv4ToUint32(tokens[2]) === null) return false;
+      recognized = true;
+      matched = packet.sourceIp === tokens[2];
     } else if (tokens.length === 2 && tokens[0] === "host") {
-      matched = ipv4ToUint32(packet.sourceIp) !== null && packet.sourceIp === tokens[1];
+      if (ipv4ToUint32(tokens[1]) === null) return false;
+      recognized = true;
+      matched = packet.sourceIp === tokens[1];
     } else if (tokens.length === 3 && tokens[0] === "src" && tokens[1] === "net") {
+      if (!isValidIpv4Cidr(tokens[2])) return false;
+      recognized = true;
       matched = ipv4CidrContains(packet.sourceIp, tokens[2]);
     } else if (tokens.length === 3 && tokens[0] === "tcp" && tokens[1] === "flags") {
+      const validFlags = new Set(["fin", "syn", "rst", "psh", "ack", "urg", "ece", "cwr"]);
+      if (!validFlags.has(tokens[2])) return false;
+      recognized = true;
       matched = Array.isArray(packet.tcpFlags) && packet.tcpFlags.some((flag) => flag.toLowerCase() === tokens[2]);
     } else if ((tokens.length === 3 && tokens[0] === "ip" && tokens[1] === "proto" && tokens[2] === "tcp") ||
                (tokens.length === 1 && tokens[0] === "tcp")) {
+      recognized = true;
       const protocol = (packet.protocol || "").toUpperCase();
       matched = ["TCP", "SSH", "SSHV2", "TELNET", "HTTP"].some((value) => protocol.includes(value));
     } else if ((tokens.length === 3 && tokens[0] === "ip" && tokens[1] === "proto" && tokens[2] === "udp") ||
                (tokens.length === 1 && tokens[0] === "udp")) {
+      recognized = true;
       matched = (packet.protocol || "").toUpperCase().includes("UDP");
     }
 
+    if (!recognized) return false;
     return negate ? !matched : matched;
   };
 

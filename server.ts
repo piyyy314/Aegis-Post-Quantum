@@ -193,7 +193,8 @@ app.get("/api/config", (req, res) => {
   res.json({
     geminiConfigured: !!process.env.GEMINI_API_KEY,
     isRealRPC,
-    rpcUrl: RPC_URL
+    rpcConfigured: Boolean(RPC_URL),
+    provenance: isRealRPC ? "LIVE_SOURCE" : "UNAVAILABLE"
   });
 });
 
@@ -396,7 +397,7 @@ ${code}
       model: "gemini-3.8-flash",
       contents: prompt,
       config: {
-        systemInstruction: "You are Aegis-AI, an expert post-quantum cryptographic auditor. Ensure strict adherence to NIST PQC standards (FIPS 203, 204, 205). Provide specific vulnerabilities in JSON format. Ensure 'lineMatch' is a exact substring from the code, and 'pqcReplacementCode' is the direct replacement code string that correctly fixes that line while maintaining code syntax.",
+        systemInstruction: "You are a cautious cryptographic code reviewer. Report only findings supported by exact source evidence. Do not claim a quantum attack occurred, do not treat RSA-2048 as currently broken, do not confuse ML-KEM key establishment with digital signatures, and do not invent drop-in replacement code. Use an empty findings list when no supported issue is found. State limitations and uncertainty.",
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
@@ -540,7 +541,7 @@ Unverified findings: ${JSON.stringify(vulnerabilities)}`;
       model: "gemini-3.8-flash",
       contents: prompt,
       config: {
-        systemInstruction: "You are a senior cryptographic defense auditor writing executive summaries for classified incident reports. Be direct, authoritative, and precise.",
+        systemInstruction: "You are a cautious technical report writer. Never invent findings, threat status, standards requirements, or compromise. Explicitly identify unverified user-supplied inputs and distinguish key encapsulation from signatures.",
         temperature: 0.7,
       }
     }).catch((err) => {

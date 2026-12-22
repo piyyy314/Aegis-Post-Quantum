@@ -265,6 +265,11 @@ export class AegisQSVM {
     return this.gramMatrix;
   }
 
+  getDualEqualityResidual(): number {
+    return this.trainSamples.reduce((sum, sample, index) =>
+      sum + this.alpha[index] * (sample.label === 1 ? 1 : -1), 0);
+  }
+
   private estimateMatrixRank(matrix: number[][]): number {
     const n = matrix.length;
     if (n === 0) return 0;

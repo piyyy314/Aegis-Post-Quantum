@@ -212,7 +212,7 @@ export class FirewallManager {
       command = `ip route del blackhole ${cleanIp}`;
     }
 
-    if (existing.executionStatus === "EXECUTED") {
+    if (["EXECUTED", "CONTAINER_ENFORCED", "ACTIVE"].includes(existing.executionStatus)) {
       const result = await this.executeFirewallCommand(command);
       if (!result.success) return false;
     }
@@ -230,7 +230,7 @@ export class FirewallManager {
   public isBlocked(ip: string): boolean {
     const cleanIp = ip.replace(/^::ffff:/, "").trim();
     const rule = this.rules.get(cleanIp);
-    if (rule && rule.active && rule.executionStatus === "EXECUTED") {
+    if (rule && rule.active && ["EXECUTED", "CONTAINER_ENFORCED", "ACTIVE"].includes(rule.executionStatus)) {
       rule.packetsDropped += 1;
       return true;
     }

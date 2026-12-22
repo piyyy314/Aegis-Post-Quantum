@@ -4,7 +4,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import dotenv from "dotenv";
 import { createServer } from "http";
-import { timingSafeEqual } from "crypto";
+import { tokenMatches, isLoopbackAddress, parseAllowedOrigins } from "./server/security";
 import { Server } from "socket.io";
 import { ethers } from "ethers";
 import { FirewallManager, HoneypotEngine } from "./server/honeypot";
@@ -25,36 +25,27 @@ if (API_TOKEN && API_TOKEN.length < 32) {
 
 app.use(express.json({ limit: "256kb" }));
 
-function tokenMatches(candidate: string): boolean {
-  if (!API_TOKEN) return false;
-  const supplied = Buffer.from(candidate);
-  const expected = Buffer.from(API_TOKEN);
-  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
-}
-
 // Local-only by default. When exposed behind a trusted gateway, the gateway must
 // inject AEGIS_API_TOKEN; do not ship this token to browser code.
 app.use("/api", (req, res, next) => {
   if (IS_LOOPBACK_BIND && !API_TOKEN) return next();
   const authorization = req.header("authorization") || "";
   const candidate = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-  if (!tokenMatches(candidate)) return res.status(401).json({ error: "Unauthorized" });
+  if (!tokenMatches(candidate, API_TOKEN)) return res.status(401).json({ error: "Unauthorized" });
   next();
 });
 
 // Initialize HTTP server and socket.io for real-time telemetry stream
 const httpServer = createServer(app);
-const allowedOrigins = new Set(
-  (process.env.AEGIS_ALLOWED_ORIGINS || "http://localhost:3000,http://127.0.0.1:3000")
-    .split(",").map((value) => value.trim()).filter(Boolean)
+const allowedOrigins = parseAllowedOrigins(
+  process.env.AEGIS_ALLOWED_ORIGINS || "http://localhost:3000,http://127.0.0.1:3000"
 );
 const io = new Server(httpServer, {
   cors: { origin: Array.from(allowedOrigins) },
   allowRequest: (req, callback) => {
     const origin = req.headers.origin;
     const remote = req.socket.remoteAddress || "";
-    const loopbackRemote = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
-    callback(null, origin ? allowedOrigins.has(origin) : loopbackRemote);
+    callback(null, origin ? allowedOrigins.has(origin) : isLoopbackAddress(remote));
   },
 });
 io.use((socket, next) => {
@@ -62,7 +53,7 @@ io.use((socket, next) => {
   const header = socket.handshake.headers.authorization || "";
   const headerToken = header.startsWith("Bearer ") ? header.slice(7) : "";
   const authToken = typeof socket.handshake.auth?.token === "string" ? socket.handshake.auth.token : "";
-  if (tokenMatches(authToken || headerToken)) return next();
+  if (tokenMatches(authToken || headerToken, API_TOKEN)) return next();
   next(new Error("Unauthorized"));
 });
 

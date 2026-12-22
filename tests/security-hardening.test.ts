@@ -11,7 +11,7 @@ import { AegisVQC } from "../src/quantum-ai/models/AegisVQC";
 import { AegisQRC } from "../src/quantum-ai/models/AegisQRC";
 import { AegisQGAN } from "../src/quantum-ai/models/AegisQGAN";
 import { evaluateBpfFilter, isIpWhitelisted, WhitelistedIpEntry } from "../src/components/PacketFilterPanel";
-import { tokenMatches, isLoopbackAddress, parseAllowedOrigins } from "../server/security";
+import { tokenMatches, isLoopbackAddress, parseAllowedOrigins, isApiRequestAuthorized } from "../server/security";
 
 test("host firewall enforcement is disabled by default", async () => {
   const firewall = new FirewallManager();
@@ -316,4 +316,12 @@ test("QGAN is a validated simulator prototype and does not fabricate accuracy", 
   assert.equal(metric.status, "SIMULATION");
   assert.equal("accuracy" in metric, false);
   assert.equal("gradientNorm" in metric, false);
+});
+
+test("HTTP and Socket.IO auth policy allows only explicit loopback bypass or valid bearer token", () => {
+  const secret = "s".repeat(40);
+  assert.equal(isApiRequestAuthorized("", "", true), true);
+  assert.equal(isApiRequestAuthorized("", secret, false), false);
+  assert.equal(isApiRequestAuthorized("wrong", secret, false), false);
+  assert.equal(isApiRequestAuthorized(secret, secret, false), true);
 });

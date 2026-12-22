@@ -555,8 +555,14 @@ Unverified findings: ${JSON.stringify(vulnerabilities)}`;
 
 // Incident Report - Custom AI Cover Image Generation Endpoint
 app.post("/api/report/generate-cover", async (req, res) => {
-  const { prompt, riskScore, incidentId } = req.body;
-  const score = riskScore || 50;
+  const body = req.body || {};
+  const prompt = typeof body.prompt === "string" ? body.prompt.slice(0, 1000) : "";
+  const riskScore = body.riskScore;
+  const incidentId = typeof body.incidentId === "string" ? body.incidentId.slice(0, 128) : undefined;
+  if (riskScore !== undefined && (!Number.isFinite(riskScore) || riskScore < 0 || riskScore > 100)) {
+    return res.status(400).json({ error: "riskScore must be a number from 0 to 100." });
+  }
+  const score = riskScore ?? 50;
   let fallbackAsset = "/src/assets/images/elevated_risk_cover_1790134997166.jpg";
   if (score >= 70) {
     fallbackAsset = "/src/assets/images/critical_breach_cover_1790134985155.jpg";

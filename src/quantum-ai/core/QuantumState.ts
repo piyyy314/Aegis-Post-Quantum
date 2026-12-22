@@ -22,7 +22,7 @@ export class QuantumState {
   amplitudes: Complex[];
 
   constructor(numQubits: number, amplitudes?: Complex[]) {
-    if (numQubits < 1 || numQubits > 14) {
+    if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 14) {
       throw new Error("QuantumState supports 1 to 14 qubits for browser real-time simulation.");
     }
     this.numQubits = numQubits;
@@ -31,6 +31,13 @@ export class QuantumState {
     if (amplitudes) {
       if (amplitudes.length !== this.dim) {
         throw new Error(`Amplitudes array length (${amplitudes.length}) must match 2^${numQubits} = ${this.dim}`);
+      }
+      if (amplitudes.some(c => !Number.isFinite(c.r) || !Number.isFinite(c.i))) {
+        throw new Error("Quantum amplitudes must contain only finite real and imaginary values.");
+      }
+      const normSquared = amplitudes.reduce((sum, c) => sum + c.magnitudeSquared(), 0);
+      if (!Number.isFinite(normSquared) || normSquared <= 0 || Math.abs(normSquared - 1) > 1e-10) {
+        throw new Error(`Quantum state must be normalized (squared norm 1); received ${normSquared}. Call normalize explicitly before constructing.`);
       }
       this.amplitudes = amplitudes.map(c => new Complex(c.r, c.i));
     } else {
@@ -140,6 +147,26 @@ export class QuantumState {
    */
   applyCNOT(controlQubit: number, targetQubit: number): void {
     this.applyControlledGate(QuantumGates.PauliX(), controlQubit, targetQubit);
+  }
+
+  /** Swap two distinct qubits without changing state normalization. */
+  applySWAP(qubitA: number, qubitB: number): void {
+    if (!Number.isInteger(qubitA) || !Number.isInteger(qubitB) || qubitA < 0 || qubitB < 0 || qubitA >= this.numQubits || qubitB >= this.numQubits || qubitA === qubitB) {
+      throw new Error("SWAP requires two distinct, valid qubit indices.");
+    }
+    const maskA = 1 << qubitA;
+    const maskB = 1 << qubitB;
+    const next = this.amplitudes.slice();
+    for (let i = 0; i < this.dim; i++) {
+      const bitA = (i & maskA) !== 0;
+      const bitB = (i & maskB) !== 0;
+      if (!bitA && bitB) {
+        const j = i ^ maskA ^ maskB;
+        next[i] = this.amplitudes[j];
+        next[j] = this.amplitudes[i];
+      }
+    }
+    this.amplitudes = next;
   }
 
   /**
@@ -284,7 +311,7 @@ export class QuantumState {
     const rho01 = rho[0][1];
 
     const x = 2 * rho01.r;
-    const y = 2 * rho01.i;
+    const y = -2 * rho01.i;
     const z = rho00 - rho11;
 
     // Radius / Purity

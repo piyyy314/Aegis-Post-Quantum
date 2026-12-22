@@ -229,7 +229,7 @@ export const QuantumAiLab: React.FC = () => {
       const res = qsvmRef.current.train(dataset, 5);
       metric = {
         epoch: nextEpoch,
-        loss: Math.max(0.01, 1 - res.accuracy / 100),
+        loss: res.loss,
         accuracy: res.accuracy,
         entanglementEntropy: res.meanEntanglementEntropy,
         gradientNorm: res.gradientNorm,
@@ -281,30 +281,31 @@ export const QuantumAiLab: React.FC = () => {
     } else if (selectedModelId === "qrc") {
       return qrcRef.current.predict(features);
     } else if (selectedModelId === "qgan") {
+      const started = performance.now();
       const gen = qganRef.current.generate();
       const dScore = qganRef.current.discriminator(features);
       return {
         predictedClass: dScore >= 0.5 ? 1 : 0,
-        confidence: dScore >= 0.5 ? dScore : 1 - dScore,
+        confidence: 0.5, // Discriminator output is not calibrated as a probability.
         quantumExpectation: dScore * 2 - 1,
         probabilities: gen.state.getProbabilities().slice(0, 16),
         entanglementEntropy: gen.state.getEntanglementEntropy(0),
         purity: gen.state.getBlochCoordinates(0).purity,
-        inferenceTimeMs: 1.2,
-        quantumAdvantageRatio: 16,
+        inferenceTimeMs: performance.now() - started,
+        quantumAdvantageRatio: 0,
       };
     } else {
+      const started = performance.now();
       const e = vqeRef.current.computeEnergy();
-      const isRisky = e.energy < 2.0;
       return {
-        predictedClass: isRisky ? 1 : 0,
-        confidence: 0.94,
+        predictedClass: 0, // VQE is an optimization experiment, not a binary classifier.
+        confidence: 0.5,
         quantumExpectation: e.energy,
         probabilities: e.state.getProbabilities().slice(0, 16),
         entanglementEntropy: e.state.getEntanglementEntropy(0),
         purity: e.state.getBlochCoordinates(0).purity,
-        inferenceTimeMs: 1.5,
-        quantumAdvantageRatio: 16,
+        inferenceTimeMs: performance.now() - started,
+        quantumAdvantageRatio: 0,
       };
     }
   };

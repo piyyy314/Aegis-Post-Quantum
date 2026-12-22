@@ -27,16 +27,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install dependencies
-        # The committed lockfile is currently out of sync with package.json.
-        # Use npm install until the lockfile is regenerated and reviewed.
-        run: npm install --ignore-scripts --no-audit --no-fund
-      - name: Preserve regenerated lockfile for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: regenerated-package-lock
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 3
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Quantum core regression tests
         run: npm test
       - name: TypeScript validation

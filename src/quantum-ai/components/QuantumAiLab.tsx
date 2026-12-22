@@ -47,7 +47,7 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
   {
     id: "vqc",
     name: "AegisVQC",
-    tagline: "Variational Quantum Neural Network (QNN)",
+    tagline: "Classical statevector VQC simulator",
     architecture: "Angle Embedding -> Variational Rotation Layers (Ry, Rz) -> Entanglement Ring (CNOT) -> Parameter Shift",
     quantumFeatureMap: "Angle & Phase State Preparation: |x⟩ = U(x)|0⟩",
     mathematicalFoundation: "Exact Quantum Analytic Gradients via Parameter-Shift Rule: ∂⟨H⟩/∂θ = [⟨H⟩(θ + π/2) - ⟨H⟩(θ - π/2)] / 2",
@@ -64,7 +64,7 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
   {
     id: "qsvm",
     name: "AegisQSVM",
-    tagline: "Quantum Support Vector Machine & Fidelity Kernel",
+    tagline: "Classical fidelity-kernel SVM prototype",
     architecture: "2nd-Order Pauli ZZ-Feature Map -> Quantum State Overlap Fidelity -> Dual SMO Convex Solver",
     quantumFeatureMap: "ZZ-Feature Map: U_Φ(x) = exp(i ∑ x_j Z_j + ∑ (π-x_j)(π-x_k) Z_j Z_k) H^⊗n",
     mathematicalFoundation: "Quantum Fidelity Kernel: K(x_i, x_j) = |⟨0^⊗n | U_Φ(x_j)† U_Φ(x_i) | 0^⊗n⟩|^2",
@@ -81,7 +81,7 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
   {
     id: "qrc",
     name: "AegisQRC",
-    tagline: "Quantum Reservoir Computer & Extreme Recurrent Unit",
+    tagline: "Classical reservoir statevector prototype",
     architecture: "Disordered Transverse-Field Ising Spin Glass -> Continuous Unitary Evolution -> Ridge Readout",
     quantumFeatureMap: "Unitary Time Evolution U(t) = exp(-iHt) with Disordered Spin Couplings J_ij Z_i Z_j",
     mathematicalFoundation: "Tikhonov-Regularized Closed-Form Readout: W_out = (S^T S + λ I)^(-1) S^T Y",
@@ -98,7 +98,7 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
   {
     id: "qgan",
     name: "AegisQGAN",
-    tagline: "Quantum Generative Adversarial Network",
+    tagline: "Classical statevector GAN prototype",
     architecture: "Parameterized Quantum Generator G_θ -> Latent Superposition -> Classical-Quantum Discriminator",
     quantumFeatureMap: "Adversarial Lattice Perturbation Space: Δv = ⟨G_θ(z) | Z | G_θ(z)⟩",
     mathematicalFoundation: "Minimax Objective: min_θ max_ϕ E[log D_ϕ(x)] + E[log(1 - D_ϕ(G_θ(z)))]",
@@ -118,7 +118,7 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
     tagline: "Classical statevector energy prototype for binary lattice subsets",
     architecture: "Row-vector Gram matrix B B^T -> Ising encoding of x∈{0,1}^n -> classical statevector ansatz",
     quantumFeatureMap: "Bounded binary subset objective: x^T (B B^T) x, x_i∈{0,1}; not general integer-coefficient SVP",
-    mathematicalFoundation: "Ground State Energy Minimization: E_0 = min_θ ⟨ψ(θ) | H_SVP | ψ(θ)⟩",
+    mathematicalFoundation: "Variational expectation estimate for a bounded binary subset Hamiltonian; not a general integer-coefficient SVP solver",
     cyberUseCases: [
       "Small-dimensional binary subset objective experiments",
       "Mathematical comparison against exhaustive bounded classical search",
@@ -463,7 +463,7 @@ export const QuantumAiLab: React.FC = () => {
             onClick={() => setSubTab("exporter")}
             className="bg-[#14f7ff]/10 hover:bg-[#14f7ff]/20 border border-[#14f7ff]/40 text-[#14f7ff] py-1.5 px-3 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer font-bold text-[11px]"
           >
-            <FileCode className="w-3.5 h-3.5" /> Export QPU Code
+            <FileCode className="w-3.5 h-3.5" /> Export simulator code
           </button>
         </div>
       </div>
@@ -636,7 +636,7 @@ export const QuantumAiLab: React.FC = () => {
               <div className="flex items-center gap-2">
                 <FileCode className="w-4 h-4 text-[#14f7ff]" />
                 <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
-                  QPU Hardware & Python Framework Exporter
+                  Simulator Python Exporter
                 </h3>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">

@@ -99,7 +99,10 @@ export class CircuitExporter {
    * Export circuit to Xanadu PennyLane (Python)
    */
   static toPennyLane(circuit: QuantumCircuit, modelName: string = "Aegis_QNN"): string {
-    const safeModelName = modelName.toLowerCase().replace(/[^a-z0-9_]/g, "_").replace(/^[^a-z_]/, "_    const lines: string[] = [
+    const safeModelName = modelName.toLowerCase()
+      .replace(/[^a-z0-9_]/g, "_")
+      .replace(/^[^a-z_]/, (match) => `_${match}`);
+    const lines: string[] = [
       `# ==============================================================================`,
       `# Aegis Quantum Defense Suite - PennyLane QML Model Script`,");
     const lines: string[] = [

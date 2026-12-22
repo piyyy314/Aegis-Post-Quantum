@@ -153,6 +153,17 @@ export class QuantumCircuit {
     return this;
   }
 
+  phase(target: number, angle: number): this {
+    if (!Number.isFinite(angle)) throw new Error("Phase angle must be finite.");
+    this.instructions.push({
+      id: `Phase_${target}_${this.instructions.length}`,
+      type: "Phase",
+      targets: [target],
+      paramValue: angle,
+    });
+    return this;
+  }
+
   cnot(control: number, target: number): this {
     this.instructions.push({
       id: `CNOT_${control}_${target}_${this.instructions.length}`,

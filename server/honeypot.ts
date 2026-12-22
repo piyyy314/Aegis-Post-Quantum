@@ -118,7 +118,7 @@ export class FirewallManager {
     console.log(`[-] FIREWALL UNBAN: ${cleanIp} rule cleared.`);
 
     if (this.io) {
-      this.io.emit("firewall_unbanned", { ip: cleanIp });
+      this.io.emit("application_block_ledger_removed", { ip: cleanIp });
     }
     return true;
   }
@@ -140,17 +140,17 @@ export class FirewallManager {
   public clearAllRules(): void {
     this.rules.clear();
     if (this.io) {
-      this.io.emit("firewall_rules_cleared");
+      this.io.emit("application_block_ledger_cleared");
     }
   }
 
   private broadcastRule(rule: FirewallRule) {
     if (this.io) {
-      this.io.emit("firewall_blocked", rule);
+      this.io.emit("application_block_ledger_updated", rule);
       this.io.emit("security_alert", {
-        type: "FIREWALL_DROP",
-        message: `Firewall blocked IP ${rule.ip} via '${rule.commandExecuted}' - Reason: ${rule.reason}`,
-        severity: "CRITICAL"
+        type: "APPLICATION_BLOCK_LEDGER",
+        message: `Application block ledger recorded ${rule.ip}; host firewall unchanged. Reason: ${rule.reason}`,
+        severity: "WARN"
       });
     }
   }

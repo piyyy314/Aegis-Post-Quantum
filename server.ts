@@ -229,7 +229,14 @@ function limitExpensiveAiRequests(req: express.Request, res: express.Response, n
   }
   bucket.count++;
   if (aiRequestWindows.size > 10000) {
-    for (const [address, value] of aiRequestWindows) if (now - value.startedAt >= windowMs) aiRequestWindows.delete(address);
+    for (const [address, value] of aiRequestWindows) {
+      if (now - value.startedAt >= windowMs) aiRequestWindows.delete(address);
+      if (aiRequestWindows.size <= 10000) break;
+    }
+    if (aiRequestWindows.size > 10000) {
+      const oldestKey = aiRequestWindows.keys().next().value;
+      if (oldestKey) aiRequestWindows.delete(oldestKey);
+    }
   }
   next();
 }
@@ -587,7 +594,6 @@ app.post("/api/report/enhance-summary", limitExpensiveAiRequests, async (req, re
   const riskScore = typeof body.riskScore === "number" && Number.isFinite(body.riskScore) ? Math.max(0, Math.min(100, body.riskScore)) : 0;
   const targetSystem = typeof body.targetSystem === "string" ? body.targetSystem.slice(0, 200) : "Target Infrastructure";
   const vulnerabilities = Array.isArray(body.vulnerabilities) ? body.vulnerabilities.slice(0, 50) : [];
-  const isCriticalRisk = riskScore >= 70;
   const fallbackSummary = `EXECUTIVE APPRAISAL: The supplied assessment reports a risk score of ${riskScore}/100 for "${targetSystem}". This score is an input to the report, not independent proof of exploitability or active compromise. Long-term quantum risk primarily affects deployed public-key systems such as RSA and elliptic-curve cryptography if a cryptographically relevant quantum computer becomes available; this does not establish that such an attack is occurring now. Review cryptographic inventory and plan migration to standardized post-quantum algorithms where applicable.`;
 
   if (!process.env.GEMINI_API_KEY) return res.json({ summary: fallbackSummary, source: "DETERMINISTIC_TEMPLATE" });
@@ -622,7 +628,6 @@ app.post("/api/report/generate-cover", limitExpensiveAiRequests, async (req, res
   const body = req.body && typeof req.body === "object" ? req.body : {};
   const prompt = typeof body.prompt === "string" ? body.prompt.slice(0, 300) : "";
   const riskScore = typeof body.riskScore === "number" && Number.isFinite(body.riskScore) ? Math.max(0, Math.min(100, body.riskScore)) : 50;
-  const incidentId = typeof body.incidentId === "string" ? body.incidentId.slice(0, 80) : "";
   const score = riskScore;
   let fallbackAsset = "/src/assets/images/elevated_risk_cover_1790134997166.jpg";
   if (score >= 70) {
@@ -682,7 +687,7 @@ app.get("/api/quantum-ai/models", (req, res) => {
     status: "SIMULATOR_ONLY",
     executionBackend: "CLASSICAL_STATEVECTOR_SIMULATOR",
     hardwareExecution: false,
-    engineVersion: "Aegis QML Core v4.0.2",
+    engineVersion: "Aegis classical statevector simulator",
     models: [
       {
         id: "vqc",
@@ -712,7 +717,7 @@ app.get("/api/quantum-ai/models", (req, res) => {
       {
         id: "qgan",
         name: "AegisQGAN",
-        type: "Quantum Generative Adversarial Network",
+        type: "Classical Statevector-Simulated Generative Adversarial Model",
         generator: "Parameterized Ansatz Latent Superposition",
         discriminator: "Classical-Quantum Hybrid Evasion Evaluator",
         cyberUseCase: "Post-Quantum Cryptography (ML-KEM / ML-DSA) Adversarial Stress-Testing"
@@ -720,10 +725,10 @@ app.get("/api/quantum-ai/models", (req, res) => {
       {
         id: "vqe",
         name: "AegisVQE",
-        type: "Variational Quantum Eigensolver for Lattice Cryptanalysis",
-        hamiltonian: "Lattice Shortest Vector Problem (SVP) Ising Spin Model",
+        type: "Restricted Binary Subset-Lattice Optimization Demo",
+        hamiltonian: "Binary subset-lattice Ising objective (not general SVP)",
         ansatz: "Hardware-Efficient Rotation & Entanglement Circuit",
-        cyberUseCase: "Post-Quantum Cryptographic Modulus & Lattice Hardness Margin Audit"
+        cyberUseCase: "Educational optimization toy model; not a cryptanalytic attack or security evaluation."
       }
     ]
   });

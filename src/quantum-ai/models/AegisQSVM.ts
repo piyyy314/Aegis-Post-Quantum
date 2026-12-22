@@ -100,7 +100,7 @@ export class AegisQSVM {
    * subject to 0 <= alpha_i <= C and sum_i alpha_i y_i = 0
    */
   train(dataset: QuantumDatasetSample[], epochs: number = 30): {
-    accuracy: number; supportVectorCount: number; quantumKernelRank: number; meanEntanglementEntropy: number; gradientNorm: number;
+    accuracy: number; supportVectorCount: number; quantumKernelRank: number; meanEntanglementEntropy: number; gradientNorm: number; loss: number;
   } {
     this.validateDataset(dataset);
     if (!Number.isInteger(epochs) || epochs < 1 || epochs > 10000) throw new Error("Training epochs must be an integer from 1 to 10000.");
@@ -140,7 +140,9 @@ export class AegisQSVM {
       if (predicted === this.trainSamples[i].label) correct++;
     }
     const meanEntanglementEntropy = this.trainSamples.reduce((sum, sample) => sum + this.buildFeatureMapCircuit(sample.features).execute().getEntanglementEntropy(0), 0) / n;
-    return { accuracy: correct / n * 100, supportVectorCount: this.alpha.filter(value => value > 1e-6).length, quantumKernelRank: this.estimateMatrixRank(this.gramMatrix), meanEntanglementEntropy, gradientNorm };
+    let dualObjective = this.alpha.reduce((sum, value) => sum + value, 0);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) dualObjective -= 0.5 * this.alpha[i] * this.alpha[j] * y[i] * y[j] * this.gramMatrix[i][j];
+    return { accuracy: correct / n * 100, supportVectorCount: this.alpha.filter(value => value > 1e-6).length, quantumKernelRank: this.estimateMatrixRank(this.gramMatrix), meanEntanglementEntropy, gradientNorm, loss: -dualObjective };
   }
 
   private projectDualVariables(candidate: number[], labels: number[]): number[] {

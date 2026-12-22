@@ -692,43 +692,43 @@ app.get("/api/quantum-ai/models", (req, res) => {
       {
         id: "vqc",
         name: "AegisVQC",
-        type: "Variational Quantum Neural Network",
+        type: "Variational classifier (classical statevector simulation)",
         featureMap: "Angle & Phase Embedding",
-        gradientMethod: "Exact Parameter-Shift Rule",
+        gradientMethod: "Parameter-shift gradients evaluated by a classical simulator",
         hilbertDimension: "2^N complex amplitudes",
-        cyberUseCase: "Zero-Day Exploit & Key Decapsulation Anomaly Detection"
+        cyberUseCase: "Synthetic demo classification; no validated security detection claim."
       },
       {
         id: "qsvm",
         name: "AegisQSVM",
-        type: "Quantum Support Vector Machine",
+        type: "Fidelity-kernel SVM (classical statevector simulation)",
         featureMap: "Second-Order Pauli ZZ-Feature Map",
         kernel: "Quantum State Fidelity Overlap |<0| U_dagger U |0>|^2",
-        cyberUseCase: "Non-Linear High-Entropy Session Boundary Classification"
+        cyberUseCase: "Synthetic feature classification; no measured security efficacy."
       },
       {
         id: "qrc",
         name: "AegisQRC",
-        type: "Quantum Reservoir Computing",
-        dynamics: "Disordered Transverse-Field Ising Spin Glass Network",
+        type: "Classical statevector reservoir model",
+        dynamics: "Deterministic Ising-style simulator feature evolution",
         readout: "Tikhonov Ridge Regression Closed-Form Solver",
-        cyberUseCase: "Hardware Side-Channel Power Trace & Timing Forecasting"
+        cyberUseCase: "Synthetic feature regression; no hardware side-channel data used."
       },
       {
         id: "qgan",
         name: "AegisQGAN",
         type: "Classical Statevector-Simulated Generative Adversarial Model",
         generator: "Parameterized Ansatz Latent Superposition",
-        discriminator: "Classical-Quantum Hybrid Evasion Evaluator",
-        cyberUseCase: "Post-Quantum Cryptography (ML-KEM / ML-DSA) Adversarial Stress-Testing"
+        discriminator: "Classical logistic discriminator",
+        cyberUseCase: "Synthetic perturbation generation; no PQC security efficacy validated."
       },
       {
         id: "vqe",
         name: "AegisVQE",
         type: "Restricted Binary Subset-Lattice Optimization Demo",
         hamiltonian: "Binary subset-lattice Ising objective (not general SVP)",
-        ansatz: "Hardware-Efficient Rotation & Entanglement Circuit",
-        cyberUseCase: "Educational optimization toy model; not a cryptanalytic attack or security evaluation."
+        ansatz: "Variational statevector ansatz",
+        cyberUseCase: "Educational subset-lattice objective; not a cryptanalytic attack or security evaluation."
       }
     ]
   });

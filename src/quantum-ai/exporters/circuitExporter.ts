@@ -104,8 +104,6 @@ export class CircuitExporter {
       .replace(/^[^a-z_]/, (match) => `_${match}`);
     const lines: string[] = [
       `# ==============================================================================`,
-      `# Aegis Quantum Defense Suite - PennyLane QML Model Script`,");
-    const lines: string[] = [
       `# ==============================================================================`,
       `# Aegis Quantum Defense Suite - PennyLane simulator script`,
       `# ==============================================================================`,

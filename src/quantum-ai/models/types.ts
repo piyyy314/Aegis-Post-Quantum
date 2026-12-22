@@ -44,7 +44,7 @@ export interface QuantumInferenceResult {
   purity: number;
   shotsDistribution?: Record<string, number>;
   inferenceTimeMs: number;
-  quantumAdvantageRatio: number; // Theoretical Hilbert space scaling ratio
+  quantumAdvantageRatio: number; // Zero means no empirical quantum advantage measurement is available.
 }
 
 export interface QuantumBenchmarkRow {

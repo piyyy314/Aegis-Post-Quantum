@@ -24,7 +24,7 @@ export class AegisVQE {
   private J_couplings: number[][]; // Quadratic Pauli-ZZ couplings J_ij
   private constantOffset: number;
   private zeroVectorPenalty: number = 1;
-  private minGroundStateEnergy: number = Infinity;
+  private bestObservedEnergyExpectation: number = Infinity;
   private bestStateVector: string = "";
 
   constructor(numQubits: number = 4, layers: number = 2) {
@@ -182,8 +182,8 @@ export class AegisVQE {
 
     const { energy: currentEnergy, state } = this.computeEnergy();
 
-    if (currentEnergy < this.minGroundStateEnergy) {
-      this.minGroundStateEnergy = currentEnergy;
+    if (currentEnergy < this.bestObservedEnergyExpectation) {
+      this.bestObservedEnergyExpectation = currentEnergy;
       // Exclude the all-zero coefficient vector from candidate solutions.
       const probs = state.getProbabilities();
       let maxP = -1;
@@ -220,20 +220,20 @@ export class AegisVQE {
     };
   }
 
-  getShortestVectorSolution(): {
+  getBinarySubsetDiagnostic(): {
     status: "NOT_RUN" | "SIMULATION_RESULT";
-    minEnergy: number | null;
-    vectorBitstring: string | null;
-    cryptanalysisRisk: string;
+    expectedEnergy: number | null;
+    mostProbableNonzeroBitstring: string | null;
+    note: string;
   } {
-    const hasResult = Number.isFinite(this.minGroundStateEnergy) && this.bestStateVector.length > 0;
+    const hasResult = Number.isFinite(this.bestObservedEnergyExpectation) && this.bestStateVector.length > 0;
     return {
       status: hasResult ? "SIMULATION_RESULT" : "NOT_RUN",
-      minEnergy: hasResult ? Math.round(this.minGroundStateEnergy * 1000) / 1000 : null,
-      vectorBitstring: hasResult ? this.bestStateVector : null,
-      cryptanalysisRisk: hasResult
-        ? "SIMULATION ONLY: binary non-zero subset result; not a general SVP solution or cryptanalysis finding."
-        : "NOT_RUN: no valid non-zero subset result has been produced."
+      expectedEnergy: hasResult ? Math.round(this.bestObservedEnergyExpectation * 1000) / 1000 : null,
+      mostProbableNonzeroBitstring: hasResult ? this.bestStateVector : null,
+      note: hasResult
+        ? "Classical statevector simulation of a bounded binary subset objective. This is not a general SVP solution, proven optimum, or cryptanalysis finding."
+        : "NOT_RUN: no non-zero subset diagnostic has been produced."
     };
   }
 }

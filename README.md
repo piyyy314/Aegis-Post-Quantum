@@ -41,8 +41,8 @@ A production-grade, enterprise-ready cybersecurity dashboard and simulation cont
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-username/aegis-post-quantum-cybersecurity-suite.git
-cd aegis-post-quantum-cybersecurity-suite
+git clone https://github.com/piyyy314/Aegis-Post-Quantum.git
+cd Aegis-Post-Quantum
 
 # Install dependencies
 npm install

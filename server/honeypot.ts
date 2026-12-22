@@ -106,7 +106,7 @@ export class FirewallManager {
         executionStatus: "NOT_ENFORCED",
         bannedAt: new Date(now - (idx + 1) * 15 * 60 * 1000).toLocaleTimeString(),
         packetsDropped: b.drops,
-        active: true
+        active: false
       });
     });
   }
@@ -161,7 +161,7 @@ export class FirewallManager {
         executionStatus: "NOT_ENFORCED",
         bannedAt: new Date().toLocaleTimeString(),
         packetsDropped: 1,
-        active: true
+        active: false
       };
       this.rules.set(dummyRule.ip, dummyRule);
       this.broadcastRule(dummyRule);
@@ -188,8 +188,8 @@ export class FirewallManager {
       commandExecuted: command,
       executionStatus: execResult.success ? "EXECUTED" : "NOT_ENFORCED",
       bannedAt: new Date().toLocaleTimeString(),
-      packetsDropped: 1,
-      active: true
+      packetsDropped: 0,
+      active: execResult.success
     };
 
     this.rules.set(cleanIp, rule);
@@ -212,7 +212,10 @@ export class FirewallManager {
       command = `ip route del blackhole ${cleanIp}`;
     }
 
-    await this.executeFirewallCommand(command);
+    if (existing.executionStatus === "EXECUTED") {
+      const result = await this.executeFirewallCommand(command);
+      if (!result.success) return false;
+    }
     this.rules.delete(cleanIp);
     this.rules.delete(rawClean);
 
@@ -227,24 +230,26 @@ export class FirewallManager {
   public isBlocked(ip: string): boolean {
     const cleanIp = ip.replace(/^::ffff:/, "").trim();
     const rule = this.rules.get(cleanIp);
-    if (rule && rule.active) {
+    if (rule && rule.active && rule.executionStatus === "EXECUTED") {
       rule.packetsDropped += 1;
       return true;
     }
     return false;
   }
-
   public getRules(): FirewallRule[] {
     return Array.from(this.rules.values());
   }
 
-  public clearAllRules(): void {
-    this.rules.clear();
-    if (this.io) {
-      this.io.emit("firewall_rules_cleared");
+  public async clearAllRules(): Promise<{ cleared: number; failed: number }> {
+    let cleared = 0;
+    let failed = 0;
+    for (const rule of this.getRules()) {
+      if (await this.unbanIp(rule.ip)) cleared++;
+      else failed++;
     }
+    if (this.io && failed === 0) this.io.emit("firewall_rules_cleared");
+    return { cleared, failed };
   }
-
   private broadcastRule(rule: FirewallRule) {
     if (this.io) {
       this.io.emit("firewall_blocked", rule);

@@ -73,8 +73,8 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
 }) => {
   const latestMetric = epochHistory[epochHistory.length - 1] || {
     epoch: 0,
-    loss: 1.0,
-    accuracy: 50.0,
+    loss: 0,
+    accuracy: 0,
     entanglementEntropy: 0.0,
     gradientNorm: 0.0,
   };
@@ -87,11 +87,11 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
           <div className="flex items-center gap-2">
             <Cpu className="w-4 h-4 text-[#14f7ff] animate-pulse" />
             <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
-              Quantum Training & Parameter Convergence
+              Classical Statevector Model Training
             </h3>
           </div>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            Optimizing variational ansatz via exact Parameter-Shift Rule gradients & Quantum Adam optimizer.
+            Model-specific optimization runs in a classical statevector simulator; no quantum hardware is connected.
           </p>
         </div>
 
@@ -144,7 +144,7 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
         <div className="bg-[#030712] p-2.5 rounded-lg border border-white/5 flex flex-col">
           <span className="text-[9px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
-            <TrendingDown className="w-3 h-3 text-[#14f7ff]" /> Quantum Loss (MSE)
+            <TrendingDown className="w-3 h-3 text-[#14f7ff]" /> {modelId === "vqe" ? "Energy Objective" : modelId === "qsvm" ? "Negative Dual Objective" : modelId === "qrc" ? "Ridge MSE" : modelId === "qgan" ? "Adversarial Loss" : "Training MSE"}
           </span>
           <span className="text-base font-bold text-white mt-1">
             {latestMetric.loss.toFixed(4)}
@@ -153,10 +153,10 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
 
         <div className="bg-[#030712] p-2.5 rounded-lg border border-white/5 flex flex-col">
           <span className="text-[9px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
-            <Activity className="w-3 h-3 text-emerald-400" /> Accuracy Rate
+            <Activity className="w-3 h-3 text-emerald-400" /> {modelId === "vqe" ? "Accuracy (N/A)" : modelId === "qgan" ? "Discriminator Accuracy" : "Training Accuracy"}
           </span>
           <span className="text-base font-bold text-emerald-400 mt-1">
-            {latestMetric.accuracy.toFixed(1)}%
+            {modelId === "vqe" ? "N/A" : `${latestMetric.accuracy.toFixed(1)}%`}
           </span>
         </div>
 
@@ -171,10 +171,10 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
 
         <div className="bg-[#030712] p-2.5 rounded-lg border border-white/5 flex flex-col">
           <span className="text-[9px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
-            <Sliders className="w-3 h-3 text-amber-400" /> Gradient Norm ||∇θ||
+            <Sliders className="w-3 h-3 text-amber-400" /> {modelId === "qrc" ? "Gradient Norm (N/A)" : modelId === "qsvm" ? "Projected Step Norm" : "Gradient Norm ||∇θ||"}
           </span>
           <span className="text-base font-bold text-amber-300 mt-1">
-            {latestMetric.gradientNorm.toFixed(4)}
+            {modelId === "qrc" ? "N/A" : latestMetric.gradientNorm.toFixed(4)}
           </span>
         </div>
       </div>
@@ -183,7 +183,7 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
       <div className="bg-[#020617] border border-white/5 rounded-lg p-3">
         <div className="flex justify-between items-center mb-2 px-1 font-mono text-[10px]">
           <span className="text-slate-400 uppercase tracking-wider">
-            Optimization Dynamics (Loss & Accuracy over Epochs)
+            Optimization Dynamics — {modelId === "vqe" ? "Energy" : modelId === "qgan" ? "Adversarial loss and discriminator accuracy" : modelId === "qsvm" ? "Dual objective and resubstitution accuracy" : modelId === "qrc" ? "Ridge loss and resubstitution accuracy" : "Training loss and resubstitution accuracy"}
           </span>
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1 text-[#14f7ff]">
@@ -202,7 +202,7 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
               <XAxis dataKey="epoch" stroke="#64748b" tick={{ fontSize: 9, fill: "#64748b" }} />
               <YAxis
                 yAxisId="loss"
-                domain={[0, "auto"]}
+                domain={["auto", "auto"]}
                 stroke="#14f7ff"
                 tick={{ fontSize: 9, fill: "#14f7ff" }}
               />
@@ -232,16 +232,18 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
                 dot={false}
                 isAnimationActive={false}
               />
-              <Line
-                yAxisId="acc"
-                type="monotone"
-                dataKey="accuracy"
-                name="Accuracy (%)"
-                stroke="#10b981"
-                strokeWidth={2}
-                dot={false}
-                isAnimationActive={false}
-              />
+              {modelId !== "vqe" && (
+                <Line
+                  yAxisId="acc"
+                  type="monotone"
+                  dataKey="accuracy"
+                  name="Accuracy (%)"
+                  stroke="#10b981"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                /
+              )}>
             </LineChart>
           </ResponsiveContainer>
         </div>

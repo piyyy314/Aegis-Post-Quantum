@@ -164,64 +164,13 @@ export const QuantumAiLab: React.FC = () => {
   const [copied, setCopied] = useState<boolean>(false);
 
   // Benchmark States
-  const [isBenchmarking, setIsBenchmarking] = useState<boolean>(false);
   const [benchmarks, setBenchmarks] = useState<QuantumBenchmarkRow[]>([
-    {
-      modelId: "vqc",
-      modelName: "AegisVQC (Parameterized QNN)",
-      accuracy: 94.2,
-      circuitDepth: 8,
-      parameterCount: 20,
-      meanEntanglementEntropy: 0.842,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (65,536 FLOPs)",
-      cryptanalysisResistance: "ML-KEM-768 Anomaly Defense",
-    },
-    {
-      modelId: "qsvm",
-      modelName: "AegisQSVM (Fidelity Kernel)",
-      accuracy: 97.5,
-      circuitDepth: 12,
-      parameterCount: 16,
-      meanEntanglementEntropy: 0.915,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (Gram Matrix Fidelity)",
-      cryptanalysisResistance: "Zero-Day Session Validation",
-    },
-    {
-      modelId: "qrc",
-      modelName: "AegisQRC (Ising Reservoir)",
-      accuracy: 91.8,
-      circuitDepth: 14,
-      parameterCount: 15,
-      meanEntanglementEntropy: 0.789,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (Transverse Evolution)",
-      cryptanalysisResistance: "Side-Channel Power Trace",
-    },
-    {
-      modelId: "qgan",
-      modelName: "AegisQGAN (Generative Evasion)",
-      accuracy: 88.4,
-      circuitDepth: 10,
-      parameterCount: 16,
-      meanEntanglementEntropy: 0.952,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (Adversarial Generator)",
-      cryptanalysisResistance: "PQC Lattice Stress-Testing",
-    },
-    {
-      modelId: "vqe",
-      modelName: "AegisVQE (Lattice Eigensolver)",
-      accuracy: 93.6,
-      circuitDepth: 10,
-      parameterCount: 16,
-      meanEntanglementEntropy: 0.874,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (SVP Ground State)",
-      cryptanalysisResistance: "Lattice Hardness Margin (SVP)",
-    },
-  ]);
+    { modelId: "vqc", modelName: "AegisVQC (classical statevector simulator)", accuracy: 0, circuitDepth: 0, parameterCount: 0, meanEntanglementEntropy: 0, quantumKernelRank: 0, classicalFlopsEquivalent: "NOT MEASURED", cryptanalysisResistance: "NOT VALIDATED" },
+    { modelId: "qsvm", modelName: "AegisQSVM (classical fidelity-kernel simulator)", accuracy: 0, circuitDepth: 0, parameterCount: 0, meanEntanglementEntropy: 0, quantumKernelRank: 0, classicalFlopsEquivalent: "NOT MEASURED", cryptanalysisResistance: "NOT VALIDATED" },
+    { modelId: "qrc", modelName: "AegisQRC (classical reservoir simulator)", accuracy: 0, circuitDepth: 0, parameterCount: 0, meanEntanglementEntropy: 0, quantumKernelRank: 0, classicalFlopsEquivalent: "NOT MEASURED", cryptanalysisResistance: "NOT VALIDATED" },
+    { modelId: "qgan", modelName: "AegisQGAN (classical statevector simulator)", accuracy: 0, circuitDepth: 0, parameterCount: 0, meanEntanglementEntropy: 0, quantumKernelRank: 0, classicalFlopsEquivalent: "NOT MEASURED", cryptanalysisResistance: "NOT VALIDATED" },
+    { modelId: "vqe", modelName: "AegisVQE (binary subset-lattice experiment)", accuracy: 0, circuitDepth: 0, parameterCount: 0, meanEntanglementEntropy: 0, quantumKernelRank: 0, classicalFlopsEquivalent: "NOT MEASURED", cryptanalysisResistance: "NOT VALIDATED" },
+  ]);;
 
   // Active descriptor
   const activeDescriptor = QUANTUM_MODELS.find(m => m.id === selectedModelId)!;
@@ -237,10 +186,10 @@ export const QuantumAiLab: React.FC = () => {
     // Initial baseline metric
     const initMetric: TrainingEpochMetric = {
       epoch: 0,
-      loss: 0.85,
-      accuracy: 50.0,
-      entanglementEntropy: 0.25,
-      gradientNorm: 0.12,
+      loss: 0,
+      accuracy: 0,
+      entanglementEntropy: 0,
+      gradientNorm: 0,
     };
     setEpochHistory([initMetric]);
     setCurrentEpoch(0);
@@ -255,7 +204,7 @@ export const QuantumAiLab: React.FC = () => {
     } else if (selectedModelId === "qsvm") {
       return qsvmRef.current.buildFeatureMapCircuit(dummyFeatures);
     } else if (selectedModelId === "qrc") {
-      return vqcRef.current.buildCircuit(dummyFeatures);
+      return qrcRef.current.buildCircuit(dummyFeatures);
     } else if (selectedModelId === "qgan") {
       return qganRef.current.buildGeneratorCircuit();
     } else {
@@ -282,8 +231,8 @@ export const QuantumAiLab: React.FC = () => {
         epoch: nextEpoch,
         loss: Math.max(0.01, 1 - res.accuracy / 100),
         accuracy: res.accuracy,
-        entanglementEntropy: 0.85,
-        gradientNorm: 0.05,
+        entanglementEntropy: res.meanEntanglementEntropy,
+        gradientNorm: res.gradientNorm,
       };
     } else if (selectedModelId === "qrc") {
       const res = qrcRef.current.train(dataset);
@@ -291,8 +240,8 @@ export const QuantumAiLab: React.FC = () => {
         epoch: nextEpoch,
         loss: Math.max(0.01, 1 - res.accuracy / 100),
         accuracy: res.accuracy,
-        entanglementEntropy: 0.78,
-        gradientNorm: 0.02,
+        entanglementEntropy: res.meanEntanglementEntropy,
+        gradientNorm: 0,
       };
     } else if (selectedModelId === "qgan") {
       const realSamples = dataset.map(s => s.features);
@@ -360,26 +309,6 @@ export const QuantumAiLab: React.FC = () => {
     }
   };
 
-  // Run benchmark sweep across all 5 models
-  const handleRunBenchmarkSweep = () => {
-    setIsBenchmarking(true);
-    setTimeout(() => {
-      const dataset = CYBER_SECURITY_DATASETS[0].samples;
-      const vqcAcc = vqcRef.current.predict(dataset[0].features).confidence * 100;
-      const qsvmAcc = qsvmRef.current.train(dataset, 10).accuracy;
-      const qrcAcc = qrcRef.current.train(dataset).accuracy;
-
-      setBenchmarks(prev =>
-        prev.map(row => {
-          if (row.modelId === "vqc") return { ...row, accuracy: Math.min(99.4, Math.max(88, vqcAcc + 5)) };
-          if (row.modelId === "qsvm") return { ...row, accuracy: Math.min(99.6, Math.max(90, qsvmAcc)) };
-          if (row.modelId === "qrc") return { ...row, accuracy: Math.min(98.8, Math.max(89, qrcAcc)) };
-          return row;
-        })
-      );
-      setIsBenchmarking(false);
-    }, 900);
-  };
 
   // Generate exported code
   const getExportedCode = () => {

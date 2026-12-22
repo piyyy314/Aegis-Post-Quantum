@@ -665,7 +665,9 @@ app.post("/api/report/generate-cover", async (req, res) => {
 // Custom Advanced Quantum AI Models Registry & Telemetry Endpoint
 app.get("/api/quantum-ai/models", (req, res) => {
   res.json({
-    status: "ONLINE",
+    status: "SIMULATOR_ONLY",
+    executionBackend: "CLASSICAL_STATEVECTOR_SIMULATOR",
+    hardwareExecution: false,
     engineVersion: "Aegis QML Core v4.0.2",
     models: [
       {
@@ -775,7 +777,7 @@ async function startServer() {
     });
   }
 
-  httpServer.listen(PORT, "0.0.0.0", () => {
+  httpServer.listen(PORT, process.env.AEGIS_BIND_ADDRESS || "127.0.0.1", () => {
     console.log(`========================================================`);
     console.log(`[+] PALANTIR DASHBOARD LIVE`);
     console.log(`[+] Routing through shadow313 proxy on port ${PORT}...`);

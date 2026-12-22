@@ -5,6 +5,7 @@ import { Complex } from "../src/quantum-ai/core/Complex";
 import { QuantumState } from "../src/quantum-ai/core/QuantumState";
 import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
 import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
+import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
 
 test("host firewall enforcement is disabled by default", async () => {
   const firewall = new FirewallManager();
@@ -129,4 +130,40 @@ test("VQE training metrics do not invent classification accuracy", () => {
   const model = new AegisVQE(2, 1);
   const metric = model.trainEpoch(1);
   assert.equal("accuracy" in metric, false);
+});
+
+test("QSVM enforces the dual equality constraint with SMO pair updates", () => {
+  const model = new AegisQSVM(1, 1);
+  const dataset = [
+    { id: "a", features: [0], label: 0, category: "test", description: "negative" },
+    { id: "b", features: [1], label: 1, category: "test", description: "positive" }
+  ];
+  const result = model.train(dataset, 30);
+  assert.ok(Math.abs(model.getDualEqualityResidual()) < 1e-8);
+  assert.equal(result.accuracyScope, "TRAINING_RESUBSTITUTION");
+  assert.ok(result.supportVectorCount >= 1);
+});
+
+test("QSVM rejects empty, single-class, and non-finite datasets", () => {
+  const model = new AegisQSVM(1, 1);
+  assert.throws(() => model.train([]), /at least two samples/i);
+  assert.throws(() => model.train([
+    { id: "a", features: [0], label: 1, category: "test", description: "one" },
+    { id: "b", features: [1], label: 1, category: "test", description: "two" }
+  ]), /both label classes/i);
+  assert.throws(() => model.train([
+    { id: "a", features: [Number.NaN], label: 0, category: "test", description: "bad" },
+    { id: "b", features: [1], label: 1, category: "test", description: "good" }
+  ]), /finite non-empty features/i);
+});
+
+test("QSVM inference does not claim calibrated confidence or quantum advantage", () => {
+  const model = new AegisQSVM(1, 1);
+  model.train([
+    { id: "a", features: [0], label: 0, category: "test", description: "negative" },
+    { id: "b", features: [1], label: 1, category: "test", description: "positive" }
+  ], 30);
+  const result = model.predict([0.25]);
+  assert.equal(result.confidenceIsCalibrated, false);
+  assert.equal("quantumAdvantageRatio" in result, false);
 });

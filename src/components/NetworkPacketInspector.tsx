@@ -414,7 +414,7 @@ export const NetworkPacketInspector: React.FC<NetworkPacketInspectorProps> = ({
             ) : (
               <>
                 <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Capture Paused</span>
+                <span>Live capture unavailable</span>
               </>
             )}
           </button>
@@ -472,7 +472,7 @@ export const NetworkPacketInspector: React.FC<NetworkPacketInspectorProps> = ({
         <div className="flex items-center gap-3">
           <div className="bg-[#040810] border border-white/5 py-1 px-3 rounded-lg flex items-center gap-3 text-[10.5px]">
             <span className="text-slate-400">
-              Captured: <b className="text-[#14f7ff]">{packets.length} pkts</b>
+              Synthetic packets: <b className="text-[#14f7ff]">{packets.length}</b>
             </span>
             <span className="text-slate-400">
               Simulated fixtures: <b className="text-emerald-400">{filteredPackets.length}</b>
@@ -727,7 +727,7 @@ export const NetworkPacketInspector: React.FC<NetworkPacketInspectorProps> = ({
                   {expandedSections.frame && (
                     <div className="mt-2 pl-5 space-y-1 text-[11px] text-slate-400 border-l border-white/10 ml-2">
                       <p>Arrival Time: {selectedPacket.timestamp} (Offset: {selectedPacket.timeOffset.toFixed(6)}s)</p>
-                      <p>Capture Interface: eth0 (Aegis Promiscuous Honeynet)</p>
+                      <p>Data source: locally generated synthetic fixture</p>
                       <p>Frame Length: {selectedPacket.length} bytes ({selectedPacket.length * 8} bits)</p>
                     </div>
                   )}
@@ -837,7 +837,7 @@ export const NetworkPacketInspector: React.FC<NetworkPacketInspectorProps> = ({
                             : "text-emerald-400"
                         }`}>
                           {selectedPacket.dissectorData.honeypotMetadata.firewallAction === "BLOCKED_IPTABLES"
-                            ? `🔥 iptables DROP rule deployed against ${selectedPacket.sourceIp}`
+                            ? `SIMULATED block label for ${selectedPacket.sourceIp}`
                             : "Decoy Response Generated (Session contained in honeynet)"}
                         </span>
                       </p>
@@ -847,19 +847,6 @@ export const NetworkPacketInspector: React.FC<NetworkPacketInspectorProps> = ({
               </div>
             </div>
 
-            {/* Quick Ban Action footer inside tree */}
-            {selectedPacket.dissectorData.honeypotMetadata.firewallAction !== "BLOCKED_IPTABLES" && onFirewallBlock && (
-              <div className="mt-3 pt-3 border-t border-white/5 flex justify-between items-center text-xs">
-                <span className="text-slate-400">Host IP: {selectedPacket.sourceIp}</span>
-                <button
-                  onClick={() => onFirewallBlock(selectedPacket.sourceIp, `Wireshark Packet Inspection: Probe on port :${selectedPacket.destPort}`)}
-                  className="bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/40 px-3 py-1 rounded font-bold transition-all cursor-pointer flex items-center gap-1.5"
-                >
-                  <Flame className="w-3.5 h-3.5" />
-                  Enforce Immediate Firewall Drop
-                </button>
-              </div>
-            )}
           </div>
 
           {/* BOTTOM PANE: HEX DUMP & ASCII INSPECTOR (5 cols) */}

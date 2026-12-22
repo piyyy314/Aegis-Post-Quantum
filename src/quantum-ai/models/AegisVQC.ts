@@ -45,6 +45,11 @@ export class AegisVQC {
     this.learningRate = config.learningRate ?? 0.08;
     this.topology = config.topology ?? "ring";
     this.noiseRate = config.noiseRate ?? 0.0;
+    if (!Number.isInteger(this.numQubits) || this.numQubits < 1 || this.numQubits > 14) throw new Error("VQC qubit count must be an integer from 1 to 14.");
+    if (!Number.isInteger(this.layers) || this.layers < 1 || this.layers > 32) throw new Error("VQC layer count must be an integer from 1 to 32.");
+    if (!Number.isFinite(this.learningRate) || this.learningRate <= 0) throw new Error("VQC learning rate must be finite and positive.");
+    if (!["linear", "ring", "all-to-all"].includes(this.topology)) throw new Error("Unsupported VQC entanglement topology.");
+    if (!Number.isFinite(this.noiseRate) || this.noiseRate < 0 || this.noiseRate > 1) throw new Error("VQC noise rate must be in [0, 1].");
 
     const totalParams = this.layers * this.numQubits * 2 + this.numQubits;
     // Initialize parameters with standard random normal distribution scaled by pi
@@ -57,12 +62,14 @@ export class AegisVQC {
    * Build the complete parameterized quantum circuit given input features and parameter array
    */
   buildCircuit(features: number[], params: number[] = this.parameters): QuantumCircuit {
+    this.validateFeatures(features);
+    if (!Array.isArray(params) || params.length !== this.parameters.length || params.some(value => !Number.isFinite(value))) throw new Error("VQC parameter vector has an invalid length or non-finite value.");
     const circuit = new QuantumCircuit(this.numQubits);
 
     // 1. Quantum State Preparation (Angle & Superposition Embedding)
     for (let q = 0; q < this.numQubits; q++) {
       circuit.h(q);
-      const featVal = features[q % features.length] ?? 0;
+      const featVal = features[q];
       circuit.ry(q, featVal);
       circuit.rz(q, featVal * 0.5);
     }
@@ -81,7 +88,7 @@ export class AegisVQC {
         for (let q = 0; q < this.numQubits - 1; q++) {
           circuit.cnot(q, q + 1);
         }
-      } else if (this.topology === "ring") {
+      } else if (this.topology === "ring" && this.numQubits > 1) {
         for (let q = 0; q < this.numQubits; q++) {
           circuit.cnot(q, (q + 1) % this.numQubits);
         }
@@ -131,6 +138,7 @@ export class AegisVQC {
    * d<H>/d theta_j = ( <H>(theta_j + pi/2) - <H>(theta_j - pi/2) ) / 2
    */
   computeGradients(sample: QuantumDatasetSample): number[] {
+    this.validateSample(sample);
     const shift = Math.PI / 2;
     const gradients = new Array(this.parameters.length);
     const yTarget = sample.label; // 0 or 1
@@ -168,6 +176,9 @@ export class AegisVQC {
    * Train one full epoch on the dataset using Quantum Adam optimization
    */
   trainEpoch(dataset: QuantumDatasetSample[], epochNum: number): TrainingEpochMetric {
+    if (!Number.isInteger(epochNum) || epochNum < 1) throw new Error("Epoch number must be a positive integer.");
+    if (!Array.isArray(dataset) || dataset.length === 0) throw new Error("VQC training requires at least one sample.");
+    dataset.forEach(sample => this.validateSample(sample));
     this.t++;
     let totalLoss = 0;
     let correctCount = 0;
@@ -220,6 +231,8 @@ export class AegisVQC {
    * Run inference on unseen feature vector
    */
   predict(features: number[], shots: number = 0): QuantumInferenceResult {
+    this.validateFeatures(features);
+    if (!Number.isInteger(shots) || shots < 0) throw new Error("Measurement shots must be a non-negative integer.");
     const t0 = performance.now();
     const { expectation, state, probability } = this.forward(features);
     const t1 = performance.now();
@@ -239,7 +252,15 @@ export class AegisVQC {
       purity: bloch.purity,
       shotsDistribution: shotsDist,
       inferenceTimeMs: Math.round((t1 - t0) * 100) / 100,
-      quantumAdvantageRatio: Math.pow(2, this.numQubits),
+      quantumAdvantageRatio: 0, // Hilbert-space dimension is not measured quantum advantage.
     };
+  }
+  private validateFeatures(features: number[]): void {
+    if (!Array.isArray(features) || features.length !== this.numQubits || features.some(value => !Number.isFinite(value))) throw new Error("VQC feature vectors must contain exactly " + this.numQubits + " finite values.");
+  }
+
+  private validateSample(sample: QuantumDatasetSample): void {
+    if (!sample || (sample.label !== 0 && sample.label !== 1)) throw new Error("VQC samples require a binary label (0 or 1).");
+    this.validateFeatures(sample.features);
   }
 }

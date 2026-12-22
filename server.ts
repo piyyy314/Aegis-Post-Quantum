@@ -43,7 +43,7 @@ try {
   provider = new ethers.JsonRpcProvider(RPC_URL);
   provider.getNetwork().then(() => {
     isRealRPC = true;
-    console.log(`[+] Real Ethers security RPC proxy verified at ${RPC_URL}`);
+    console.log("[+] Real Ethers security RPC provider verified.");
     
     provider!.on("block", async (blockNumber) => {
       try {
@@ -62,7 +62,7 @@ try {
       }
     });
   }).catch(() => {
-    console.log(`[!] Ethers secure RPC offline at ${RPC_URL}. Fallback to simulated Secure Quantum Ledger.`);
+    console.log("[!] Ethers secure RPC offline. No live block source is available.");
     isRealRPC = false;
   });
 } catch (error) {
@@ -83,7 +83,8 @@ const broadcastSimulatedBlock = () => {
     block: simulatedBlockHeight,
     hash: hash,
     txCount: txCount,
-    timestamp: Math.floor(Date.now() / 1000)
+    timestamp: Math.floor(Date.now() / 1000),
+    source: "SIMULATION"
   };
   io.emit("telemetry_update", blockData);
   return blockData;
@@ -146,7 +147,7 @@ io.on("connection", (socket) => {
   // Broadcast current state to newly connected client
   socket.emit("status_update", {
     isRealRPC: isRealRPC,
-    telemetryMode: process.env.AEGIS_DEMO_MODE === "true" ? "SIMULATION_ENABLED" : "LIVE_ONLY",
+    telemetryMode: process.env.AEGIS_DEMO_MODE === "true" ? "SIMULATION_ENABLED" : isRealRPC ? "LIVE_RPC" : "NO_LIVE_SOURCE",
     uptime: process.uptime()
   });
 

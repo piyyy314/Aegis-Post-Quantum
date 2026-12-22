@@ -3,6 +3,7 @@
 ## Safe defaults
 
 - The HTTP server binds to `127.0.0.1` unless `AEGIS_BIND_HOST` is explicitly set.
+- `/api` routes have a 120-request-per-minute per-process limit keyed by remote address, before JSON parsing. External deployments must additionally enforce distributed rate limits at the trusted gateway.
 - Binding to a non-loopback interface requires `AEGIS_API_TOKEN` with at least 32 characters. The token is checked on every `/api` request using a constant-time comparison. A trusted reverse proxy or gateway must inject the token; never place it in browser code.
 - Socket.IO origins are restricted by `AEGIS_ALLOWED_ORIGINS`. External deployments must configure the exact browser origins and have the gateway inject the server-side authorization header.
 - SSH/Telnet honeypot listeners and web decoy routes are disabled by default. Listener exposure requires explicit environment configuration. External honeypot binding additionally requires `AEGIS_ALLOW_EXTERNAL_HONEYPOT=true`.

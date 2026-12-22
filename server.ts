@@ -23,7 +23,28 @@ if (API_TOKEN && API_TOKEN.length < 32) {
   throw new Error("AEGIS_API_TOKEN must contain at least 32 characters.");
 }
 
-app.use(express.json({ limit: "256kb" }));
+// Lightweight per-process API rate limit. External deployments must also
+// enforce distributed rate limits at the trusted gateway.
+const apiRateWindows = new Map<string, { startedAt: number; count: number }>();
+app.use("/api", (req, res, next) => {
+  const now = Date.now();
+  const key = req.socket.remoteAddress || "unknown";
+  const current = apiRateWindows.get(key);
+  if (!current || now - current.startedAt >= 60_000) {
+    apiRateWindows.set(key, { startedAt: now, count: 1 });
+  } else if (current.count >= 120) {
+    res.setHeader("Retry-After", "60");
+    return res.status(429).json({ error: "API rate limit exceeded." });
+  } else {
+    current.count++;
+  }
+  if (apiRateWindows.size > 10_000) {
+    for (const [address, window] of apiRateWindows) {
+      if (now - window.startedAt >= 60_000) apiRateWindows.delete(address);
+    }
+  }
+  next();
+});
 
 // Local-only by default. When exposed behind a trusted gateway, the gateway must
 // inject AEGIS_API_TOKEN; do not ship this token to browser code.
@@ -35,6 +56,8 @@ app.use("/api", (req, res, next) => {
   }
   next();
 });
+
+app.use(express.json({ limit: "256kb" }));
 
 // Initialize HTTP server and socket.io for real-time telemetry stream
 const httpServer = createServer(app);

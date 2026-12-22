@@ -635,7 +635,7 @@ export function PqcBenchmarkTool() {
         </div>
 
         {/* Bar Chart Visualization */}
-        <div className="w-full h-80 bg-[#020617]/80 rounded-lg p-3 border border-white/5">
+        <div className="w-full h-80 bg-[#020617]/80 rounded-lg p-3 border border-white/5 relative">\n          {activeItems.length === 0 && <div className="absolute inset-0 z-10 flex items-center justify-center text-center p-6 text-xs font-mono text-amber-300">No validated performance dataset is loaded. Timing, throughput, and memory charts are intentionally withheld.</div>}
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" opacity={0.6} />
@@ -723,11 +723,11 @@ No transport-fragmentation experiment is connected. Protocol behavior depends on
           <div className="flex items-center gap-2">
             <Cpu className="w-4 h-4 text-[#14f7ff]" />
             <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
-              Algorithm Reference Index — no measured performance data ({activeItems.length} Algorithms Compared)
+              Algorithm Reference Index — no measured performance data ({activeItems.length} validated records)
             </h3>
           </div>
           <span className="text-[10px] font-mono text-slate-400 uppercase">
-            Values calibrated to Intel Xeon / Apple Silicon NEON vector registers
+            Hardware profile: NOT MEASURED
           </span>
         </div>
 

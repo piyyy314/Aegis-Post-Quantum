@@ -197,7 +197,9 @@ export class AegisVQC {
    */
   trainEpoch(dataset: QuantumDatasetSample[], epochNum: number): TrainingEpochMetric {
     if (!Array.isArray(dataset) || dataset.length === 0) throw new Error("VQC training requires at least one sample.");
-    dataset.forEach((sample) => this.computeGradients(sample));
+    if (dataset.some((sample) => !sample || !Array.isArray(sample.features) || sample.features.length === 0 || sample.features.some((value) => !Number.isFinite(value)) || (sample.label !== 0 && sample.label !== 1))) {
+      throw new Error("VQC dataset requires finite non-empty features and binary labels.");
+    }
     this.t++;
     let totalLoss = 0;
     let correctCount = 0;

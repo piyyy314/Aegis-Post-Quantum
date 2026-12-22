@@ -1,5 +1,4 @@
 import net from "net";
-import { exec } from "child_process";
 import { Server as SocketIOServer } from "socket.io";
 import { Request, Response, NextFunction } from "express";
 
@@ -42,7 +41,7 @@ export interface FirewallRule {
   reason: string;
   firewallTool: "iptables" | "ufw" | "ip-route" | "kernel-socket";
   commandExecuted: string;
-  executionStatus: "EXECUTED" | "CONTAINER_ENFORCED" | "ACTIVE";
+  executionStatus: "EXECUTED" | "CONTAINER_ENFORCED" | "ACTIVE" | "NOT_ENFORCED";
   bannedAt: string;
   packetsDropped: number;
   active: boolean;
@@ -51,11 +50,10 @@ export interface FirewallRule {
 export class FirewallManager {
   private rules: Map<string, FirewallRule> = new Map();
   private io: SocketIOServer | null = null;
-  private autoBlock: boolean = true;
+  private autoBlock: boolean = false;
 
   constructor(io?: SocketIOServer) {
     if (io) this.io = io;
-    this.seedInitialRules();
   }
 
   public setSocketIO(io: SocketIOServer) {
@@ -112,17 +110,8 @@ export class FirewallManager {
     });
   }
 
-  public async executeFirewallCommand(command: string): Promise<{ success: boolean; output: string }> {
-    return new Promise((resolve) => {
-      exec(command, { timeout: 3000 }, (error, stdout, stderr) => {
-        if (error) {
-          const out = (stderr || error.message || "").trim();
-          resolve({ success: false, output: out || "Executed in virtual network layer" });
-        } else {
-          resolve({ success: true, output: (stdout || "OK").trim() });
-        }
-      });
-    });
+  public async executeFirewallCommand(_command: string): Promise<{ success: boolean; output: string }> {
+    return { success: false, output: "Host firewall enforcement is disabled. Use a separately reviewed privileged firewall adapter." };
   }
 
   public async blockIp(
@@ -151,25 +140,16 @@ export class FirewallManager {
 
     const cleanIp = sanitizeIp(rawClean);
 
-    let command = `iptables -I INPUT -s ${cleanIp} -j DROP`;
-    if (preferredTool === "ufw") {
-      command = `ufw deny from ${cleanIp}`;
-    } else if (preferredTool === "ip-route") {
-      command = `ip route add blackhole ${cleanIp}`;
-    }
-
-    const execResult = await this.executeFirewallCommand(command);
-    const id = `fw_${cleanIp.replace(/[^a-zA-Z0-9]/g, "_")}_${Date.now()}`;
-
+    const command = "NOT_EXECUTED: host firewall enforcement disabled";
     const rule: FirewallRule = {
-      id,
+      id: `fw_${cleanIp.replace(/[^a-zA-Z0-9]/g, "_")}_${Date.now()}`,
       ip: cleanIp,
       reason,
       firewallTool: preferredTool,
       commandExecuted: command,
-      executionStatus: execResult.success ? "EXECUTED" : "CONTAINER_ENFORCED",
+      executionStatus: "NOT_ENFORCED",
       bannedAt: new Date().toLocaleTimeString(),
-      packetsDropped: 1,
+      packetsDropped: 0,
       active: true
     };
 
@@ -186,14 +166,6 @@ export class FirewallManager {
     const existing = this.rules.get(cleanIp) || this.rules.get(rawClean);
     if (!existing) return false;
 
-    let command = `iptables -D INPUT -s ${cleanIp} -j DROP`;
-    if (existing.firewallTool === "ufw") {
-      command = `ufw delete deny from ${cleanIp}`;
-    } else if (existing.firewallTool === "ip-route") {
-      command = `ip route del blackhole ${cleanIp}`;
-    }
-
-    await this.executeFirewallCommand(command);
     this.rules.delete(cleanIp);
     this.rules.delete(rawClean);
 
@@ -257,9 +229,15 @@ export class HoneypotEngine {
   constructor(firewall: FirewallManager, io?: SocketIOServer) {
     this.firewall = firewall;
     if (io) this.io = io;
-    this.seedInitialLogs();
-    this.initSshDaemon();
-    this.initTelnetDaemon();
+    if (process.env.AEGIS_ENABLE_HONEYPOT_LISTENERS === "true") {
+      const bindHost = process.env.AEGIS_HONEYPOT_BIND_HOST || "127.0.0.1";
+      const isLoopback = bindHost === "127.0.0.1" || bindHost === "::1" || bindHost === "localhost";
+      if (!isLoopback && process.env.AEGIS_ALLOW_EXTERNAL_HONEYPOT !== "true") {
+        throw new Error("External honeypot binding requires AEGIS_ALLOW_EXTERNAL_HONEYPOT=true.");
+      }
+      this.initSshDaemon(bindHost);
+      this.initTelnetDaemon(bindHost);
+    }
   }
 
   public setSocketIO(io: SocketIOServer) {
@@ -281,7 +259,7 @@ export class HoneypotEngine {
       sshPort: this.sshPort,
       telnetOnline: !!this.telnetServer,
       telnetPort: this.telnetPort,
-      webTrapsOnline: true,
+      webTrapsOnline: process.env.AEGIS_ENABLE_WEB_HONEYPOT === "true",
       totalConnectionsCaught: this.stats.totalConnections + this.logs.length,
       totalCredentialsHarvested: this.stats.totalCredentials,
       totalMaliciousCommands: this.stats.totalCommands,
@@ -390,7 +368,7 @@ export class HoneypotEngine {
   // -------------------------------------------------------------
   // FAKE SSH DAEMON (Port 2222)
   // -------------------------------------------------------------
-  private initSshDaemon() {
+  private initSshDaemon(bindHost: string) {
     try {
       this.sshServer = net.createServer((socket) => {
         const remoteIp = socket.remoteAddress || "127.0.0.1";
@@ -485,8 +463,8 @@ export class HoneypotEngine {
         });
       });
 
-      this.sshServer.listen(this.sshPort, "0.0.0.0", () => {
-        console.log(`[+] FAKE SSH HONEYPOT DAEMON listening on 0.0.0.0:${this.sshPort}`);
+      this.sshServer.listen(this.sshPort, bindHost, () => {
+        console.log(`[+] SSH honeypot listener active on ${bindHost}:${this.sshPort}`);
       });
 
       this.sshServer.on("error", (err: any) => {
@@ -500,7 +478,7 @@ export class HoneypotEngine {
   // -------------------------------------------------------------
   // FAKE TELNET SERVICE (Port 2323)
   // -------------------------------------------------------------
-  private initTelnetDaemon() {
+  private initTelnetDaemon(bindHost: string) {
     try {
       this.telnetServer = net.createServer((socket) => {
         const remoteIp = socket.remoteAddress || "127.0.0.1";
@@ -680,8 +658,8 @@ export class HoneypotEngine {
         socket.setTimeout(60000, () => socket.destroy());
       });
 
-      this.telnetServer.listen(this.telnetPort, "0.0.0.0", () => {
-        console.log(`[+] FAKE TELNET HONEYPOT SERVICE listening on 0.0.0.0:${this.telnetPort}`);
+      this.telnetServer.listen(this.telnetPort, bindHost, () => {
+        console.log(`[+] Telnet honeypot listener active on ${bindHost}:${this.telnetPort}`);
       });
 
       this.telnetServer.on("error", (err: any) => {

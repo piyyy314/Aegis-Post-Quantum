@@ -8,6 +8,7 @@ import { CircuitExporter } from "../src/quantum-ai/exporters/circuitExporter";
 import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
 import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
 import { AegisVQC } from "../src/quantum-ai/models/AegisVQC";
+import { AegisQRC } from "../src/quantum-ai/models/AegisQRC";
 import { evaluateBpfFilter, isIpWhitelisted, WhitelistedIpEntry } from "../src/components/PacketFilterPanel";
 import { tokenMatches, isLoopbackAddress, parseAllowedOrigins } from "../server/security";
 
@@ -254,4 +255,24 @@ test("loopback detection and allowed-origin parsing fail closed", () => {
   const origins = parseAllowedOrigins("https://aegis.example, not a url, ftp://invalid.example");
   assert.equal(origins.has("https://aegis.example"), true);
   assert.equal(origins.size, 1);
+});
+
+test("QRC exposes its own validated circuit and requires training before inference", () => {
+  const model = new AegisQRC(1, 1);
+  assert.throws(() => model.buildCircuit([]), /non-empty array/i);
+  assert.equal(model.buildCircuit([0.5]).numQubits, 1);
+  assert.throws(() => model.predict([0.5]), /must be trained/i);
+});
+
+test("QRC training labels resubstitution accuracy and omits advantage claims", () => {
+  const model = new AegisQRC(1, 1);
+  const dataset = [
+    { id: "a", features: [0.1], label: 0, category: "test", description: "negative" },
+    { id: "b", features: [2.1], label: 1, category: "test", description: "positive" }
+  ];
+  const trained = model.train(dataset);
+  assert.equal(trained.accuracyScope, "TRAINING_RESUBSTITUTION");
+  const result = model.predict([1.0]);
+  assert.equal(result.confidenceIsCalibrated, false);
+  assert.equal("quantumAdvantageRatio" in result, false);
 });

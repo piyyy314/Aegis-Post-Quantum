@@ -134,6 +134,7 @@ export class AegisQSVM {
       }
     }
     this.bias = freeSupportCount ? biasSum / freeSupportCount : 0;
+    // This is resubstitution accuracy on the training set, not held-out performance.
     let correct = 0;
     for (let i = 0; i < n; i++) {
       const predicted = this.decisionFunction(this.trainSamples[i].features) >= 0 ? 1 : 0;

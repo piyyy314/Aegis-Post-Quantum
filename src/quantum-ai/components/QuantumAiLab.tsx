@@ -188,6 +188,7 @@ export const QuantumAiLab: React.FC = () => {
     const initMetric: TrainingEpochMetric = {
       epoch: 0,
       loss: 0,
+      entanglementEntropy: 0,
       status: "NOT_RUN",
     };
     setEpochHistory([initMetric]);

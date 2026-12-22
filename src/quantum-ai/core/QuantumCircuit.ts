@@ -47,6 +47,9 @@ export class QuantumCircuit {
   parameters: Map<string, number> = new Map();
 
   constructor(numQubits: number) {
+    if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 14) {
+      throw new Error("QuantumCircuit supports an integer number of qubits from 1 to 14.");
+    }
     this.numQubits = numQubits;
   }
 
@@ -186,7 +189,13 @@ export class QuantumCircuit {
     return this;
   }
 
+  swap(qubitA: number, qubitB: number): this {
+    this.instructions.push({ id: `SWAP_${qubitA}_${qubitB}_${this.instructions.length}`, type: "SWAP", targets: [qubitA, qubitB] });
+    return this;
+  }
+
   setParameter(paramName: string, value: number): this {
+    if (!paramName.trim() || !Number.isFinite(value)) throw new Error("Circuit parameter name and value must be valid and finite.");
     this.parameters.set(paramName, value);
     return this;
   }
@@ -207,6 +216,15 @@ export class QuantumCircuit {
     initialState?: QuantumState,
     noiseModel?: { errorRate: number; type: "depolarizing" | "phase_damping" }
   ): QuantumState {
+    if (initialState && initialState.numQubits !== this.numQubits) {
+      throw new Error("Initial state qubit count must match circuit qubit count.");
+    }
+    if (noiseModel && (!Number.isFinite(noiseModel.errorRate) || noiseModel.errorRate < 0 || noiseModel.errorRate > 1)) {
+      throw new Error("Noise errorRate must be a finite probability in [0, 1].");
+    }
+    if (noiseModel?.type === "phase_damping" && noiseModel.errorRate > 0) {
+      throw new Error("phase_damping is not implemented by this pure-state trajectory simulator; use a density-matrix noise backend.");
+    }
     const state = initialState ? initialState.clone() : QuantumState.groundState(this.numQubits);
 
     for (const inst of this.instructions) {
@@ -256,11 +274,17 @@ export class QuantumCircuit {
         case "CRy":
           state.applyControlledGate(QuantumGates.Ry(val), inst.controls![0], inst.targets[0]);
           break;
+        case "SWAP":
+          state.applySWAP(inst.targets[0], inst.targets[1]);
+          break;
+        default:
+          throw new Error(`Unsupported circuit instruction: ${String(inst.type)}`);
       }
 
       if (noiseModel && noiseModel.errorRate > 0) {
-        for (const target of inst.targets) {
-          state.applyDepolarizingNoise(target, noiseModel.errorRate);
+        const affectedQubits = new Set([...(inst.controls ?? []), ...inst.targets]);
+        for (const qubit of affectedQubits) {
+          state.applyDepolarizingNoise(qubit, noiseModel.errorRate);
         }
       }
     }

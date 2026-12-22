@@ -238,7 +238,7 @@ export class AegisVQC {
     const t1 = performance.now();
 
     const predictedClass = probability >= 0.5 ? 1 : 0;
-    const confidence = predictedClass === 1 ? probability : 1 - probability;
+    const confidence = 0.5; // No held-out calibration set is available.
 
     const shotsDist = shots > 0 ? state.sampleMeasurements(shots) : undefined;
     const bloch = state.getBlochCoordinates(0);

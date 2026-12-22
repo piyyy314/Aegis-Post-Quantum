@@ -171,7 +171,7 @@ export const QuantumAiLab: React.FC = () => {
     { modelId: "qrc", modelName: "AegisQRC (classical reservoir)", measurementStatus: "SIMULATION_ONLY" },
     { modelId: "qgan", modelName: "AegisQGAN (classical hybrid prototype)", measurementStatus: "SIMULATION_ONLY" },
     { modelId: "vqe", modelName: "AegisVQE (binary subset simulator)", measurementStatus: "SIMULATION_ONLY" },
-  ]);;
+  ]);
 
   // Active descriptor
   const activeDescriptor = QUANTUM_MODELS.find(m => m.id === selectedModelId)!;
@@ -226,21 +226,25 @@ export const QuantumAiLab: React.FC = () => {
       metric = vqcRef.current.trainEpoch(dataset, nextEpoch);
     } else if (selectedModelId === "qsvm") {
       const res = qsvmRef.current.train(dataset, 5);
+      const diagnostic = qsvmRef.current.predict(dataset[0].features);
       metric = {
         epoch: nextEpoch,
-        loss: Math.max(0.01, 1 - res.accuracy / 100),
+        loss: Math.max(0, 1 - res.accuracy / 100),
         accuracy: res.accuracy,
-        entanglementEntropy: 0.85,
-        gradientNorm: 0.05,
+        accuracyScope: "TRAINING_RESUBSTITUTION",
+        entanglementEntropy: diagnostic.entanglementEntropy,
+        status: "SIMULATION",
       };
     } else if (selectedModelId === "qrc") {
       const res = qrcRef.current.train(dataset);
+      const diagnostic = qrcRef.current.predict(dataset[0].features);
       metric = {
         epoch: nextEpoch,
-        loss: Math.max(0.01, 1 - res.accuracy / 100),
+        loss: Math.max(0, 1 - res.accuracy / 100),
         accuracy: res.accuracy,
-        entanglementEntropy: 0.78,
-        gradientNorm: 0.02,
+        accuracyScope: "TRAINING_RESUBSTITUTION",
+        entanglementEntropy: diagnostic.entanglementEntropy,
+        status: "SIMULATION",
       };
     } else if (selectedModelId === "qgan") {
       const realSamples = dataset.map(s => s.features);
@@ -281,6 +285,7 @@ export const QuantumAiLab: React.FC = () => {
     } else if (selectedModelId === "qrc") {
       return qrcRef.current.predict(features);
     } else if (selectedModelId === "qgan") {
+      const inferenceStartedAt = performance.now();
       const gen = qganRef.current.generate();
       const dScore = qganRef.current.discriminator(features);
       return {
@@ -290,7 +295,7 @@ export const QuantumAiLab: React.FC = () => {
         probabilities: gen.state.getProbabilities().slice(0, 16),
         entanglementEntropy: gen.state.getEntanglementEntropy(0),
         purity: gen.state.getBlochCoordinates(0).purity,
-        inferenceTimeMs: 0,
+        inferenceTimeMs: performance.now() - inferenceStartedAt,
         confidenceIsCalibrated: false,
         resultKind: "SIMULATION_DIAGNOSTIC",
       };

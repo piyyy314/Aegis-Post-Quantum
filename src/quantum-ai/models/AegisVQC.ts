@@ -173,7 +173,7 @@ export class AegisVQC {
   }
 
   /**
-   * Train one full epoch on the dataset using Quantum Adam optimization
+   * Train one epoch using a classical Adam optimizer over statevector-simulated gradients
    */
   trainEpoch(dataset: QuantumDatasetSample[], epochNum: number): TrainingEpochMetric {
     if (!Number.isInteger(epochNum) || epochNum < 1) throw new Error("Epoch number must be a positive integer.");

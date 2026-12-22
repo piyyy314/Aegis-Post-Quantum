@@ -34,3 +34,15 @@ A subsequent NPMScan repository audit returned the same old resolved versions th
 - Reconcile Snyk's code-analysis errors and security-check results.
 - Review the two lifecycle-script signals from the partial 100-package detail scan.
 - Run an up-to-date dependency audit against the exact lockfile commit.
+
+
+## Quantum model corrections in the same remediation branch
+
+- The VQE model now explicitly solves only a restricted binary subset-lattice objective. It must not be described as a general shortest-vector solver or as a Kyber attack.
+- Its Gram matrix is computed from row basis vectors, and the Ising diagonal identity contribution is included. Candidate extraction excludes the all-zero vector and returns NOT_RUN until a nonzero state is observed.
+- VQE gradients are computed from one immutable parameter snapshot before the optimizer update. Its metric no longer fabricates classification accuracy.
+- The QSVM optimizer projects each gradient step onto both the box constraints and the equality constraint sum(alpha_i*y_i)=0. Bias estimation uses free support vectors only.
+- QSVM input dimensions and labels are validated. Confidence is neutral until calibrated, and quantum advantage is marked unmeasured.
+- QSVM training accuracy remains resubstitution accuracy, not held-out generalization performance; its reported kernel rank is numerical rank.
+
+These corrections are covered by added regression tests. They remain subject to the branch CI result and independent mathematical review.

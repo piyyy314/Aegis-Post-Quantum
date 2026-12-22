@@ -64,3 +64,52 @@ test("SWAP contributes two-qubit depth but is not counted as a CNOT", () => {
   assert.equal(metrics.circuitDepth, 1);
   assert.equal(metrics.cnotCount, 0);
 });
+
+
+test("VQE Ising mapping matches a one-vector squared norm", () => {
+  const vqe = new AegisVQE(1, 1);
+  vqe.setupLatticeProblem([[3, 4]]);
+  const result = vqe.computeEnergy([Math.PI, 0]);
+  assert.ok(Math.abs(result.energy - 25) < 1e-8);
+});
+
+test("VQE rejects malformed basis matrices and parameter vectors", () => {
+  const vqe = new AegisVQE(2, 1);
+  assert.throws(() => vqe.setupLatticeProblem([[1, 2], [3]]), /rectangular/);
+  assert.throws(() => vqe.buildAnsatz([0]), /invalid length/);
+});
+
+test("VQE does not invent a default shortest-vector answer or security verdict", () => {
+  const vqe = new AegisVQE(2, 1);
+  vqe.parameters = new Array(4).fill(0);
+  const metric = vqe.trainEpoch(1);
+  const solution = vqe.getShortestVectorSolution();
+  assert.equal(metric.accuracy, 0);
+  assert.equal(solution.vectorBitstring, "");
+  assert.match(solution.cryptanalysisRisk, /NOT_RUN/);
+});
+
+test("QSVM enforces box bounds and the dual equality constraint", () => {
+  const model = new AegisQSVM(4, 1);
+  const sample = (id: string, label: number, features: number[]) => ({
+    id, label, features, category: "test", description: "synthetic unit test"
+  });
+  model.train([
+    sample("a", 0, [0.1, 0.2, 0.3, 0.4]),
+    sample("b", 0, [0.2, 0.1, 0.4, 0.3]),
+    sample("c", 1, [2.8, 2.9, 3.0, 3.1]),
+    sample("d", 1, [2.9, 2.7, 3.1, 2.8])
+  ], 40);
+  assert.ok(Math.abs(model.getDualConstraintResidual()) < 1e-8);
+  assert.ok(model.getDualVariables().every(value => value >= 0 && value <= 1));
+});
+
+test("QSVM rejects malformed datasets and feature dimensions", () => {
+  const model = new AegisQSVM(2, 1);
+  assert.throws(() => model.train([], 10), /at least two samples/);
+  assert.throws(() => model.buildFeatureMapCircuit([1]), /exactly 2 finite values/);
+  assert.throws(() => model.train([
+    { id: "a", label: 0, features: [0, 1], category: "x", description: "x" },
+    { id: "b", label: 0, features: [1, 0], category: "x", description: "x" }
+  ]), /both binary classes/);
+});

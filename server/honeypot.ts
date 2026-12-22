@@ -563,7 +563,6 @@ export class HoneypotEngine {
 
         let state: "USER" | "PASS" | "SHELL" = "USER";
         let capturedUser = "";
-        let capturedPass = "";
         let inputBuffer = "";
 
         // Send Telnet IAC option negotiation bytes (Do ECHO, Will ECHO, etc.)
@@ -606,7 +605,6 @@ export class HoneypotEngine {
               state = "PASS";
               socket.write("Password: ");
             } else if (state === "PASS") {
-              capturedPass = line || "password";
               state = "SHELL";
 
               console.log(`[🪤 TELNET CREDENTIALS CAPTURED] User: ${capturedUser} | Password: [REDACTED] from ${cleanIp}`);

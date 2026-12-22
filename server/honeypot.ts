@@ -252,7 +252,8 @@ export class FirewallManager {
   }
   private broadcastRule(rule: FirewallRule) {
     if (this.io) {
-      this.io.emit("firewall_blocked", rule);
+      this.io.emit("firewall_rule_recorded", rule);
+      if (rule.executionStatus === "EXECUTED") this.io.emit("firewall_blocked", rule);
       this.io.emit("security_alert", {
         type: "FIREWALL_RULE_RECORDED",
         message: `Firewall rule recorded for ${rule.ip}; enforcement status: ${rule.executionStatus}. Reason: ${rule.reason}`,
@@ -406,7 +407,7 @@ export class HoneypotEngine {
       timestamp: new Date().toLocaleTimeString(),
       rawTimestamp: Date.now(),
       source: entry.source ?? "LIVE"
-    };;
+    };
 
     this.logs.unshift(fullEntry);
     if (this.logs.length > 200) {
@@ -842,8 +843,8 @@ export class HoneypotEngine {
     if (!scenario || !["ssh", "telnet", "web", "satcom"].includes(scenario.type)) throw new Error("Unsupported simulation scenario.");
     const randomIps = ["198.51.100.42", "203.0.113.88", "192.0.2.23", "198.51.100.66", "203.0.113.199", "192.0.2.101"];
     const targetIp = scenario.ip ? sanitizeIp(scenario.ip) : randomIps[Math.floor(Math.random() * randomIps.length)];
-    const user = (scenario.username || "demo-user").slice(0, 128);
-    const command = (scenario.command || "simulated command").slice(0, 512);
+    const user = typeof scenario.username === "string" ? scenario.username.slice(0, 128) : "demo-user";
+    const command = typeof scenario.command === "string" ? scenario.command.slice(0, 512) : "simulated command";
     const simulatedRule = (tool: FirewallRule["firewallTool"], reason: string): FirewallRule => ({
       id: `sim_${Date.now()}`, ip: targetIp, reason, firewallTool: tool,
       commandExecuted: "SIMULATION ONLY — no host firewall command executed",

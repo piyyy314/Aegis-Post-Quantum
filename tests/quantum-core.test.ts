@@ -211,3 +211,18 @@ test("VQE candidate bitstrings map to the correct little-endian basis vectors", 
   assert.equal(result.vectorBitstring, "10");
   assert.ok(Math.abs(result.minEnergy - 16) < 1e-8);
 });
+test("IPv6 firewall records select ip6tables without claiming enforcement", async () => {
+  const previous = process.env.AEGIS_ENABLE_HOST_FIREWALL;
+  process.env.AEGIS_ENABLE_HOST_FIREWALL = "false";
+  try {
+    const manager = new FirewallManager();
+    const rule = await manager.blockIp("2001:db8::44", "IPv6 unit test");
+    assert.equal(rule.firewallTool, "ip6tables");
+    assert.equal(rule.executionStatus, "NOT_ENFORCED");
+    assert.equal(rule.active, false);
+    assert.equal(manager.isBlocked("2001:db8::44"), false);
+  } finally {
+    if (previous === undefined) delete process.env.AEGIS_ENABLE_HOST_FIREWALL;
+    else process.env.AEGIS_ENABLE_HOST_FIREWALL = previous;
+  }
+});

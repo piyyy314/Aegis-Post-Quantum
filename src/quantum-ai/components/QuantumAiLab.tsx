@@ -203,7 +203,7 @@ export const QuantumAiLab: React.FC = () => {
     } else if (selectedModelId === "qsvm") {
       return qsvmRef.current.buildFeatureMapCircuit(dummyFeatures);
     } else if (selectedModelId === "qrc") {
-      return vqcRef.current.buildCircuit(dummyFeatures);
+      return qrcRef.current.buildCircuit(dummyFeatures);
     } else if (selectedModelId === "qgan") {
       return qganRef.current.buildGeneratorCircuit();
     } else {

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FirewallManager, HoneypotEngine, isValidIp } from "../server/honeypot";
+import { Complex } from "../src/quantum-ai/core/Complex";
+import { QuantumState } from "../src/quantum-ai/core/QuantumState";
+import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
 
 test("host firewall enforcement is disabled by default", async () => {
   const firewall = new FirewallManager();
@@ -48,4 +51,50 @@ test("IP validation rejects malformed values", () => {
   assert.equal(isValidIp("203.0.113.7"), true);
   assert.equal(isValidIp("300.0.0.1"), false);
   assert.equal(isValidIp("not-an-ip"), false);
+});
+
+test("QuantumState rejects non-normalized, zero, and non-finite amplitudes", () => {
+  assert.throws(() => new QuantumState(1, [new Complex(2, 0), Complex.zero()]), /normalized/i);
+  assert.throws(() => new QuantumState(1, [Complex.zero(), Complex.zero()]), /normalized/i);
+  assert.throws(() => new QuantumState(1, [new Complex(Number.NaN, 0), Complex.zero()]), /finite/i);
+});
+
+test("Bloch Y coordinate uses the correct rho10 convention for |+i> and |-i>", () => {
+  const scale = 1 / Math.sqrt(2);
+  const plusI = new QuantumState(1, [new Complex(scale, 0), new Complex(0, scale)]);
+  const minusI = new QuantumState(1, [new Complex(scale, 0), new Complex(0, -scale)]);
+  assert.ok(Math.abs(plusI.getBlochCoordinates(0).y - 1) < 1e-10);
+  assert.ok(Math.abs(minusI.getBlochCoordinates(0).y + 1) < 1e-10);
+});
+
+test("phase damping uses a Z trajectory and validates its probability", () => {
+  const scale = 1 / Math.sqrt(2);
+  const state = new QuantumState(1, [new Complex(scale, 0), new Complex(0, scale)]);
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => 0;
+    state.applyPhaseDampingNoise(0, 1);
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.ok(Math.abs(state.getBlochCoordinates(0).y + 1) < 1e-10);
+  assert.throws(() => state.applyPhaseDampingNoise(0, 1.1), /\[0, 1\]/);
+});
+
+test("SWAP exchanges two qubit basis states and contributes two-qubit depth", () => {
+  const initial = new QuantumState(2, [
+    Complex.zero(),
+    Complex.one(),
+    Complex.zero(),
+    Complex.zero()
+  ]);
+  const circuit = new QuantumCircuit(2).swap(0, 1);
+  const result = circuit.execute(initial);
+  assert.ok(Math.abs(result.getProbabilities()[2] - 1) < 1e-10);
+  assert.equal(circuit.getMetrics().circuitDepth, 1);
+});
+
+test("circuit noise model rejects invalid rates", () => {
+  const circuit = new QuantumCircuit(1).h(0);
+  assert.throws(() => circuit.execute(undefined, { type: "phase_damping", errorRate: 2 }), /\[0, 1\]/);
 });

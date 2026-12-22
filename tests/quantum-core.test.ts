@@ -6,6 +6,7 @@ import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
 import { isValidIp, sanitizeIp, FirewallManager } from "../server/honeypot";
 import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
 import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
+import { CircuitExporter } from "../src/quantum-ai/exporters/circuitExporter";
 
 test("Bloch Y coordinate is positive for |+i>", () => {
   const a = 1 / Math.sqrt(2);
@@ -114,4 +115,24 @@ test("QSVM rejects malformed datasets and feature dimensions", () => {
     { id: "a", label: 0, features: [0, 1], category: "x", description: "x" },
     { id: "b", label: 0, features: [1, 0], category: "x", description: "x" }
   ]), /both binary classes/);
+});
+
+test("Qiskit and PennyLane exporters preserve every declared circuit gate", () => {
+  const circuit = new QuantumCircuit(2).h(0).s(0).t(0).phase(0, 0.3).cry(0, 1, 0.7).swap(0, 1);
+  const qiskit = CircuitExporter.toQiskit(circuit);
+  const pennylane = CircuitExporter.toPennyLane(circuit);
+  for (const gate of ["qc.s(", "qc.t(", "qc.p(", "qc.cry(", "qc.swap("]) assert.ok(qiskit.includes(gate), gate);
+  for (const gate of ["qml.S(", "qml.T(", "qml.PhaseShift(", "qml.CRY(", "qml.SWAP("]) assert.ok(pennylane.includes(gate), gate);
+  assert.match(qiskit, /local Aer simulator/);
+  assert.match(pennylane, /classical simulator/);
+});
+
+test("circuit exporters reject unsafe Python identifiers and unsupported gates", () => {
+  const circuit = new QuantumCircuit(1).h(0);
+  assert.throws(() => CircuitExporter.toQiskit(circuit, 'x"); import os; #'), /Python-safe/);
+  assert.throws(() => CircuitExporter.toPennyLane(circuit, "class"), /Python-safe/);
+  const unsupported = new QuantumCircuit(1);
+  unsupported.instructions.push({ id: "bad", type: "UNKNOWN" as any, targets: [0] });
+  assert.throws(() => CircuitExporter.toQiskit(unsupported), /Unsupported Qiskit gate/);
+  assert.throws(() => CircuitExporter.toPennyLane(unsupported), /Unsupported PennyLane gate/);
 });

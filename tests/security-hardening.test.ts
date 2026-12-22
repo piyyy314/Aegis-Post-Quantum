@@ -214,7 +214,7 @@ test("BPF-like filter evaluator rejects unsupported syntax and honors boolean pr
 });
 
 test("circuit exporters preserve S, T, SWAP, and controlled-RY gates", () => {
-  const circuit = new QuantumCircuit(2).s(0).t(1).swap(0, 1).cry(0, 1, 0.25);
+  const circuit = new QuantumCircuit(2).s(0).t(1).phase(0, 0.5).swap(0, 1).cry(0, 1, 0.25);
   const qiskit = CircuitExporter.toQiskit(circuit, "safe circuit name");
   const pennylane = CircuitExporter.toPennyLane(circuit, "9 unsafe model-name");
   assert.match(qiskit, /qc\.s\(0\)/);

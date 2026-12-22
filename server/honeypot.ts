@@ -115,7 +115,7 @@ export class FirewallManager {
     this.rules.delete(cleanIp);
     this.rules.delete(rawClean);
 
-    console.log(`[-] FIREWALL UNBAN: ${cleanIp} rule cleared.`);
+    console.log(`[-] Application block ledger entry removed for ${cleanIp}; host firewall unchanged.`);
 
     if (this.io) {
       this.io.emit("application_block_ledger_removed", { ip: cleanIp });
@@ -127,7 +127,6 @@ export class FirewallManager {
     const cleanIp = ip.replace(/^::ffff:/, "").trim();
     const rule = this.rules.get(cleanIp);
     if (rule && rule.active) {
-      rule.packetsDropped += 1;
       return true;
     }
     return false;

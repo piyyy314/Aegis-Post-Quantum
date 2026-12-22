@@ -31,6 +31,8 @@ jobs:
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Dependency advisory gate
+        run: npm audit --audit-level=high
       - name: Security regression tests
         run: npm test
       - name: Type-check

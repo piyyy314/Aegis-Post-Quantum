@@ -52,11 +52,11 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
     quantumFeatureMap: "Angle & Phase State Preparation: |x⟩ = U(x)|0⟩",
     mathematicalFoundation: "Exact Quantum Analytic Gradients via Parameter-Shift Rule: ∂⟨H⟩/∂θ = [⟨H⟩(θ + π/2) - ⟨H⟩(θ - π/2)] / 2",
     cyberUseCases: [
-      "Zero-Day Cryptographic Exploit Detection",
-      "Kyber-768 Decapsulation Anomaly Classification",
-      "Quantum Entropy Depletion Early Warning",
+      "Exploratory classification of labeled synthetic security telemetry",
+      "Synthetic decapsulation-metadata classification study; no ML-KEM operations are performed",
+      "Classical feature experiments on entropy-related telemetry",
     ],
-    theoreticalAdvantage: "Exponential Hilbert Space Representation (2^N complex dimensions with polynomial parameter scaling)",
+    theoreticalAdvantage: "Statevector dimension grows as 2^N; no computational or cryptanalytic advantage has been demonstrated.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
@@ -69,11 +69,11 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
     quantumFeatureMap: "ZZ-Feature Map: U_Φ(x) = exp(i ∑ x_j Z_j + ∑ (π-x_j)(π-x_k) Z_j Z_k) H^⊗n",
     mathematicalFoundation: "Quantum Fidelity Kernel: K(x_i, x_j) = |⟨0^⊗n | U_Φ(x_j)† U_Φ(x_i) | 0^⊗n⟩|^2",
     cyberUseCases: [
-      "Post-Quantum Key Exchange Integrity Verification",
-      "Non-Linear Telemetry Entropy Boundary Separation",
-      "Hardware Co-Processor Firmware Tamper Detection",
+      "Synthetic feature classification; no key-exchange integrity is verified",
+      "Exploratory nonlinear classification on synthetic telemetry",
+      "Proposed future test case; no hardware telemetry or tamper detection is connected",
     ],
-    theoreticalAdvantage: "Quantum Geometric Advantage (Kernel matrices provably hard to estimate classically)",
+    theoreticalAdvantage: "Fidelity-kernel simulation; classical hardness and advantage are not established.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
@@ -86,11 +86,11 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
     quantumFeatureMap: "Unitary Time Evolution U(t) = exp(-iHt) with Disordered Spin Couplings J_ij Z_i Z_j",
     mathematicalFoundation: "Tikhonov-Regularized Closed-Form Readout: W_out = (S^T S + λ I)^(-1) S^T Y",
     cyberUseCases: [
-      "Side-Channel Power Trace Leakage Forecasting",
-      "High-Speed Packet Intercept Pattern Tracking",
-      "Photonic Physical Layer QKD Drift Compensation",
+      "Future research direction requiring measured side-channel traces",
+      "Synthetic sequence experiments; no packet interception is implemented",
+      "Future research direction requiring a physical photonic/QKD data source",
     ],
-    theoreticalAdvantage: "Zero Vanishing Gradients + Instantaneous O(1) Matrix Closed-Form Training",
+    theoreticalAdvantage: "Classical ridge-readout prototype; no O(1) complexity or training advantage is claimed.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 3,
@@ -103,28 +103,28 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
     quantumFeatureMap: "Adversarial Lattice Perturbation Space: Δv = ⟨G_θ(z) | Z | G_θ(z)⟩",
     mathematicalFoundation: "Minimax Objective: min_θ max_ϕ E[log D_ϕ(x)] + E[log(1 - D_ϕ(G_θ(z)))]",
     cyberUseCases: [
-      "PQC Adversarial Lattice Stress-Testing (Kyber / Dilithium)",
-      "Synthetic Quantum Noise Injection for Fuzzing",
-      "Evasion Defense Model Verification",
+      "Synthetic-data experiments only; no lattice attack or FIPS cryptographic operation",
+      "Classical synthetic-noise generation prototype",
+      "Exploratory evaluation on synthetic labeled data",
     ],
-    theoreticalAdvantage: "Generates high-dimensional non-Gaussian quantum error distributions that classical generators miss",
+    theoreticalAdvantage: "No quantum distribution or advantage over classical generators has been demonstrated.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
   },
   {
     id: "vqe",
-    name: "AegisVQE",
-    tagline: "Variational Quantum Eigensolver for Lattice SVP",
-    architecture: "Lattice Gram Matrix B^T B -> Ising Spin Hamiltonian -> Hardware-Efficient Ansatz -> Energy Minimum",
-    quantumFeatureMap: "Lattice Norm Mapping: ||v||^2 = x^T (B^T B) x with x_i = (1 - Z_i)/2",
+    name: "AegisVQE (binary subset simulator)",
+    tagline: "Classical statevector energy prototype for binary lattice subsets",
+    architecture: "Row-vector Gram matrix B B^T -> Ising encoding of x∈{0,1}^n -> classical statevector ansatz",
+    quantumFeatureMap: "Bounded binary subset objective: x^T (B B^T) x, x_i∈{0,1}; not general integer-coefficient SVP",
     mathematicalFoundation: "Ground State Energy Minimization: E_0 = min_θ ⟨ψ(θ) | H_SVP | ψ(θ)⟩",
     cyberUseCases: [
-      "Shortest Vector Problem (SVP) Factorization Margin Check",
-      "Lattice Cryptanalysis Quantum Hardness Audit",
-      "Post-Quantum Modulus Security Margin Estimation",
+      "Small-dimensional binary subset objective experiments",
+      "Mathematical comparison against exhaustive bounded classical search",
+      "No cryptographic security-margin estimate is produced",
     ],
-    theoreticalAdvantage: "Simulates actual quantum adversary algorithms attacking lattice hardness assumptions",
+    theoreticalAdvantage: "No quantum adversary, SVP solution, or cryptanalytic capability is implemented.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
@@ -540,7 +540,7 @@ export const QuantumAiLab: React.FC = () => {
             <div className="bg-[#060a13] border border-blue-500/20 rounded-xl p-4 font-mono text-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <span className="text-[#14f7ff] font-bold block mb-1">
-                  Theoretical Hilbert Advantage:
+                  Unvalidated research hypothesis:
                 </span>
                 <p className="text-[11px] text-slate-300 font-sans leading-relaxed">
                   {activeDescriptor.theoreticalAdvantage}

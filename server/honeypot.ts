@@ -51,11 +51,11 @@ export interface FirewallRule {
 export class FirewallManager {
   private rules: Map<string, FirewallRule> = new Map();
   private io: SocketIOServer | null = null;
-  private autoBlock: boolean = true;
+  private autoBlock: boolean = false;
 
   constructor(io?: SocketIOServer) {
     if (io) this.io = io;
-    this.seedInitialRules();
+    if (process.env.AEGIS_DEMO_MODE === "true") this.seedInitialRules();
   }
 
   public setSocketIO(io: SocketIOServer) {
@@ -113,6 +113,9 @@ export class FirewallManager {
   }
 
   public async executeFirewallCommand(command: string): Promise<{ success: boolean; output: string }> {
+    if (process.env.AEGIS_ENABLE_HOST_FIREWALL !== "true") {
+      return { success: false, output: "Host firewall execution is disabled. Enable only in an isolated, explicitly authorized lab." };
+    }
     return new Promise((resolve) => {
       exec(command, { timeout: 3000 }, (error, stdout, stderr) => {
         if (error) {
@@ -257,9 +260,11 @@ export class HoneypotEngine {
   constructor(firewall: FirewallManager, io?: SocketIOServer) {
     this.firewall = firewall;
     if (io) this.io = io;
-    this.seedInitialLogs();
-    this.initSshDaemon();
-    this.initTelnetDaemon();
+    if (process.env.AEGIS_DEMO_MODE === "true") this.seedInitialLogs();
+    if (process.env.AEGIS_ENABLE_HONEYPOT_LISTENERS === "true") {
+      this.initSshDaemon();
+      this.initTelnetDaemon();
+    }
   }
 
   public setSocketIO(io: SocketIOServer) {
@@ -282,6 +287,8 @@ export class HoneypotEngine {
       telnetOnline: !!this.telnetServer,
       telnetPort: this.telnetPort,
       webTrapsOnline: true,
+      telemetryMode: process.env.AEGIS_DEMO_MODE === "true" ? "SIMULATION" : "LIVE_EVENTS_ONLY",
+      seededDemoRecords: process.env.AEGIS_DEMO_MODE === "true",
       totalConnectionsCaught: this.stats.totalConnections + this.logs.length,
       totalCredentialsHarvested: this.stats.totalCredentials,
       totalMaliciousCommands: this.stats.totalCommands,

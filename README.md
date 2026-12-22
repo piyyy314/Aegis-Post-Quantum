@@ -1,19 +1,16 @@
-<div align="center">
-
 # ⟁ AEGIS // POST-QUANTUM CYBER LAB
 
 **PQC EXPERIMENTS · SECURITY TELEMETRY · QUANTUM-INSPIRED SIMULATION**
 
-[![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-2563eb.svg?style=for-the-badge)](package.json)
+[![CI](https://github.com/piyyy314/Aegis-Post-Quantum/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/piyyy314/Aegis-Post-Quantum/actions/workflows/ci.yml)\n[![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-2563eb.svg?style=for-the-badge)](package.json)
 [![React 19](https://img.shields.io/badge/React-19-61dafb.svg?style=for-the-badge&logo=react)](https://react.dev/)
 [![Vite 6](https://img.shields.io/badge/Vite-6-646cff.svg?style=for-the-badge&logo=vite)](https://vite.dev/)
 [![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
 
 *A research-oriented web suite for post-quantum cryptography experiments, telemetry visualization, SATCOM concepts, and honeypot/firewall lab interfaces.*
 
-**Assurance boundary:** this repository has no root license file and no general CI workflow. Datadog synthetics are not a software build/test pipeline. Simulation and dashboard claims must not be read as certification or production-grade operational controls.
+**Assurance boundary:** the new CI workflow validates dependency installation, TypeScript typechecking, and the production bundle only. Datadog synthetics remain separate. No root license file is present; simulation and dashboard claims are not certification or production-grade operational controls.
 
-</div>
 
 ---
 

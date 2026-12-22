@@ -7,6 +7,8 @@ import { isValidIp, sanitizeIp, FirewallManager } from "../server/honeypot";
 import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
 import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
 import { AegisVQC } from "../src/quantum-ai/models/AegisVQC";
+import { AegisQRC } from "../src/quantum-ai/models/AegisQRC";
+import { AegisQGAN } from "../src/quantum-ai/models/AegisQGAN";
 import { CircuitExporter } from "../src/quantum-ai/exporters/circuitExporter";
 
 test("Bloch Y coordinate is positive for |+i>", () => {
@@ -149,4 +151,25 @@ test("one-qubit VQC ring topology does not create a self-controlled CNOT", () =>
   const circuit = model.buildCircuit([0.2]);
   assert.equal(circuit.instructions.some(inst => inst.type === "CNOT" && inst.controls?.[0] === inst.targets[0]), false);
   assert.ok(Number.isFinite(model.forward([0.2]).expectation));
+});
+test("QRC validates training data and requires training before prediction", () => {
+  const model = new AegisQRC(1, 1);
+  assert.throws(() => model.processSample([]), /exactly 1 finite values/);
+  assert.throws(() => model.predict([0.1]), /must be trained/);
+  const result = model.train([
+    { id: "a", label: 0, features: [0.1], category: "test", description: "test" },
+    { id: "b", label: 1, features: [2.8], category: "test", description: "test" }
+  ]);
+  assert.ok(Number.isFinite(result.accuracy));
+  assert.equal(model.predict([0.4]).quantumAdvantageRatio, 0);
+});
+
+test("QGAN validates vectors and avoids a one-qubit self-controlled gate", () => {
+  const model = new AegisQGAN(1, 1);
+  assert.equal(model.buildGeneratorCircuit().instructions.some(inst => inst.type === "CNOT"), false);
+  assert.throws(() => model.discriminator([]), /exactly 1 finite values/);
+  assert.throws(() => model.trainEpoch([], 1), /at least one reference sample/);
+  const metric = model.trainEpoch([[0.25]], 1);
+  assert.ok(Number.isFinite(metric.loss));
+  assert.ok(metric.accuracy >= 0 && metric.accuracy <= 100);
 });

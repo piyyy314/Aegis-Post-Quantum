@@ -24,8 +24,8 @@ export class AegisQRC {
     this.evolutionSteps = evolutionSteps;
 
     // Initialize disordered spin-spin couplings J_ij ~ Normal(0, 1)
-    this.couplingMatrix = Array.from({ length: numQubits }, () =>
-      Array.from({ length: numQubits }, () => (Math.random() - 0.5) * 1.5)
+    this.couplingMatrix = Array.from({ length: numQubits }, (_, i) =>
+      Array.from({ length: numQubits }, (_, j) => Math.sin((i + 1) * (j + 2) * 0.754877666) * 0.75)
     );
     // Symmetrize coupling
     for (let i = 0; i < numQubits; i++) {

@@ -18,6 +18,8 @@ export class AegisQRC {
   private lambdaReg: number = 1e-4; // Ridge regularization parameter
 
   constructor(numQubits: number = 4, evolutionSteps: number = 3) {
+    if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 14) throw new Error("QRC qubit count must be an integer from 1 to 14.");
+    if (!Number.isInteger(evolutionSteps) || evolutionSteps < 1 || evolutionSteps > 100) throw new Error("QRC evolution steps must be an integer from 1 to 100.");
     this.numQubits = numQubits;
     this.evolutionSteps = evolutionSteps;
 
@@ -46,12 +48,13 @@ export class AegisQRC {
     stateVector: number[];
     quantumState: QuantumState;
   } {
+    this.validateFeatures(features);
     const circuit = new QuantumCircuit(this.numQubits);
 
     // Initial state preparation with input injection
     for (let q = 0; q < this.numQubits; q++) {
       circuit.h(q);
-      const val = features[q % features.length] ?? 0;
+      const val = features[q];
       circuit.ry(q, val);
     }
 
@@ -113,6 +116,7 @@ export class AegisQRC {
     trainingTimeMs: number;
     featureDimension: number;
   } {
+    this.validateDataset(dataset);
     const t0 = performance.now();
     const S: number[][] = [];
     const Y: number[] = [];
@@ -167,13 +171,15 @@ export class AegisQRC {
     const t1 = performance.now();
 
     return {
-      accuracy: (correct / n) * 100,
+      accuracy: (correct / n) * 100, // Resubstitution accuracy, not held-out validation.
       trainingTimeMs: Math.round((t1 - t0) * 100) / 100,
       featureDimension: d,
     };
   }
 
   predict(features: number[]): QuantumInferenceResult {
+    this.validateFeatures(features);
+    if (this.readoutWeights.length === 0) throw new Error("QRC must be trained before prediction.");
     const t0 = performance.now();
     const { stateVector, quantumState } = this.processSample(features);
 
@@ -195,7 +201,7 @@ export class AegisQRC {
       entanglementEntropy: quantumState.getEntanglementEntropy(0),
       purity: quantumState.getBlochCoordinates(0).purity,
       inferenceTimeMs: Math.round((t1 - t0) * 100) / 100,
-      quantumAdvantageRatio: Math.pow(2, this.numQubits) * 2,
+      quantumAdvantageRatio: 0, // No empirical quantum advantage has been measured.
     };
   }
 
@@ -224,7 +230,7 @@ export class AegisQRC {
 
       // Pivot normalization
       const pivot = M[i][i];
-      if (Math.abs(pivot) < 1e-12) continue;
+      if (!Number.isFinite(pivot) || Math.abs(pivot) < 1e-12) throw new Error("Ridge regression system is singular or numerically unstable.");
       for (let k = i; k < n + 1; k++) {
         M[i][k] /= pivot;
       }
@@ -241,5 +247,17 @@ export class AegisQRC {
     }
 
     return M.map(row => row[n]);
+  }
+  private validateFeatures(features: number[]): void {
+    if (!Array.isArray(features) || features.length !== this.numQubits || features.some(value => !Number.isFinite(value))) throw new Error("QRC feature vectors must contain exactly " + this.numQubits + " finite values.");
+  }
+
+  private validateDataset(dataset: QuantumDatasetSample[]): void {
+    if (!Array.isArray(dataset) || dataset.length < 2) throw new Error("QRC training requires at least two samples.");
+    if (!dataset.some(sample => sample?.label === 0) || !dataset.some(sample => sample?.label === 1)) throw new Error("QRC training requires both binary classes 0 and 1.");
+    for (const sample of dataset) {
+      if (!sample || (sample.label !== 0 && sample.label !== 1)) throw new Error("QRC samples require binary labels.");
+      this.validateFeatures(sample.features);
+    }
   }
 }

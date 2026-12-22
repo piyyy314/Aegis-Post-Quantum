@@ -132,7 +132,7 @@ export function PqcBenchmarkTool() {
   const runLiveBenchmark = () => {
     setIsBenchmarking(false);
     setBenchmarkProgress(0);
-    setBenchmarkStatus("Unavailable: no PQC cryptographic provider is connected. Displayed figures are unverified reference data, not measurements.");
+    setBenchmarkStatus("Unavailable: no PQC cryptographic provider is connected. No validated benchmark dataset or cryptographic provider is connected.");
   };
 
   // Reset to default benchmark baseline
@@ -317,6 +317,7 @@ export function PqcBenchmarkTool() {
             </button>
             <button
               onClick={() => loadPreset("lattice_kems")}
+              disabled={true}
               className="py-1 px-2.5 rounded bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-800/40 text-cyan-300 hover:text-white cursor-pointer transition-all"
             >
               📦 Kyber Scaling (512 / 768 / 1024)
@@ -329,12 +330,14 @@ export function PqcBenchmarkTool() {
             </button>
             <button
               onClick={() => loadPreset("all_nist")}
+              disabled={true}
               className="py-1 px-2.5 rounded bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/40 text-emerald-300 hover:text-white cursor-pointer transition-all"
             >
               🏆 All 4 NIST Finalists
             </button>
             <button
               onClick={() => loadPreset("pqc_vs_rsa")}
+              disabled={true}
               className="py-1 px-2.5 rounded bg-amber-950/60 hover:bg-amber-900/60 border border-amber-800/40 text-amber-300 hover:text-white cursor-pointer transition-all"
             >
               🛡️ PQC vs. Classical RSA-2048
@@ -372,7 +375,7 @@ export function PqcBenchmarkTool() {
       {/* Main Comparison Chart Section */}
       <div className="border border-blue-500/20 bg-[#060a13] p-5 rounded-xl shadow-2xl space-y-4">
         <div className="rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 text-amber-100 text-xs font-mono">
-          REFERENCE DATA ONLY — this application does not execute ML-KEM, ML-DSA, FN-DSA, SLH-DSA, or RSA operations here. The figures below are not locally measured, independently reproduced, or release evidence. Live benchmarking remains disabled until real implementations and a reproducible harness are integrated.
+          NO BENCHMARK DATA — this application does not execute ML-KEM, ML-DSA, FN-DSA, SLH-DSA, or RSA operations here. Performance figures are withheld until a real implementation, documented hardware, reproducible harness, and independent review are available.
         </div>
         {/* Metric Category Tabs */}
         <div className="flex flex-wrap items-center justify-between border-b border-white/5 pb-3 gap-3">

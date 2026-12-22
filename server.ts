@@ -200,7 +200,7 @@ app.get("/api/config", (req, res) => {
   res.json({
     geminiConfigured: !!process.env.GEMINI_API_KEY,
     isRealRPC,
-    telemetryMode: process.env.AEGIS_DEMO_MODE === "true" ? "SIMULATION_ENABLED" : "LIVE_ONLY"
+    telemetryMode: process.env.AEGIS_DEMO_MODE === "true" ? "SIMULATION_ENABLED" : isRealRPC ? "LIVE_RPC" : "NO_LIVE_SOURCE"
   });
 });
 

@@ -74,6 +74,7 @@ export class AegisVQE {
       for (let j = 0; j < n; j++) {
         const value = G[i][j];
         offset += 0.25 * value;
+        if (i === j) offset += 0.25 * value; // Z_i squared equals identity for diagonal terms.
         this.h_coeffs[i] -= 0.25 * value;
         this.h_coeffs[j] -= 0.25 * value;
         if (i < j) this.J_couplings[i][j] += 0.25 * (G[i][j] + G[j][i]);

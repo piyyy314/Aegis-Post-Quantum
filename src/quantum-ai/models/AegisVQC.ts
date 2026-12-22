@@ -53,7 +53,7 @@ export class AegisVQC {
 
     const totalParams = this.layers * this.numQubits * 2 + this.numQubits;
     // Initialize parameters with standard random normal distribution scaled by pi
-    this.parameters = Array.from({ length: totalParams }, () => (Math.random() - 0.5) * Math.PI);
+    this.parameters = Array.from({ length: totalParams }, (_, index) => Math.sin((index + 1) * 0.61803398875) * Math.PI / 2);
     this.m = new Array(totalParams).fill(0);
     this.v = new Array(totalParams).fill(0);
   }

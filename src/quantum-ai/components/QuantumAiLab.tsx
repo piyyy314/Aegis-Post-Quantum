@@ -164,7 +164,7 @@ export const QuantumAiLab: React.FC = () => {
   const [copied, setCopied] = useState<boolean>(false);
 
   // Benchmark States
-  const [benchmarks, setBenchmarks] = useState<QuantumBenchmarkRow[]>([
+  const [benchmarks] = useState<QuantumBenchmarkRow[]>([
     { modelId: "vqc", modelName: "AegisVQC (classical statevector simulator)", accuracy: 0, circuitDepth: 0, parameterCount: 0, meanEntanglementEntropy: 0, quantumKernelRank: 0, classicalFlopsEquivalent: "NOT MEASURED", cryptanalysisResistance: "NOT VALIDATED" },
     { modelId: "qsvm", modelName: "AegisQSVM (classical fidelity-kernel simulator)", accuracy: 0, circuitDepth: 0, parameterCount: 0, meanEntanglementEntropy: 0, quantumKernelRank: 0, classicalFlopsEquivalent: "NOT MEASURED", cryptanalysisResistance: "NOT VALIDATED" },
     { modelId: "qrc", modelName: "AegisQRC (classical reservoir simulator)", accuracy: 0, circuitDepth: 0, parameterCount: 0, meanEntanglementEntropy: 0, quantumKernelRank: 0, classicalFlopsEquivalent: "NOT MEASURED", cryptanalysisResistance: "NOT VALIDATED" },
@@ -572,10 +572,10 @@ export const QuantumAiLab: React.FC = () => {
               setEpochHistory([
                 {
                   epoch: 0,
-                  loss: 0.85,
-                  accuracy: 50.0,
-                  entanglementEntropy: 0.25,
-                  gradientNorm: 0.12,
+                  loss: 0,
+                  accuracy: 0,
+                  entanglementEntropy: 0,
+                  gradientNorm: 0,
                 },
               ]);
             }}

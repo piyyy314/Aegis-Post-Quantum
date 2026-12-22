@@ -462,7 +462,7 @@ export class HoneypotEngine {
 
           // Extract username/password patterns or client banners
           let username = "";
-          let password = "";
+          let passwordDetected = false;
 
           // Check for SSH client identification (e.g., SSH-2.0-paramiko, PuTTY, etc.)
           if (printable.includes("SSH-2.0-")) {
@@ -478,7 +478,7 @@ export class HoneypotEngine {
 
           const passMatch = printable.match(/pass(?:word)?[=:\s]+([^\s]+)/i);
           if (passMatch && passMatch[1]) {
-            password = passMatch[1];
+            passwordDetected = true;
           }
 
           if (!authAttempted) {
@@ -503,7 +503,7 @@ export class HoneypotEngine {
               sourceIp: cleanIp,
               sourcePort: remotePort,
               action: `SSH connection & auth probe captured (${username || "generic probe"})`,
-              credentials: username || password ? { username: username || "root", password: password || "[key/binary payload]" } : undefined,
+              credentials: username || passwordDetected ? { username: username || "root", password: passwordDetected ? "[REDACTED]" : undefined } : undefined,
               payload: printable.slice(0, 180) || `Raw byte payload (${data.length} bytes)`,
               blocked: this.firewall.isBlocked(cleanIp),
               firewallRule: ruleInfo,

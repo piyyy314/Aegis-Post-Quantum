@@ -167,7 +167,7 @@ export class AegisVQE {
     for (let index = 1; index < probabilities.length; index++) {
       if (probabilities[index] <= 1e-12) continue;
       const bits = index.toString(2).padStart(this.numQubits, "0");
-      const vector = bits.split("").map(bit => Number(bit));
+      const vector = bits.split("").reverse().map(bit => Number(bit));
       let energy = 0;
       for (let i = 0; i < this.numQubits; i++) {
         for (let j = 0; j < this.numQubits; j++) energy += vector[i] * this.gramMatrix[i][j] * vector[j];

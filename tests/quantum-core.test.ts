@@ -202,3 +202,12 @@ test("simulated attacks never execute firewall actions and redact passwords", as
   assert.equal(firewall.getRules().length, 0);
   assert.equal(entry.payload?.includes("dont-store-this"), false);
 });
+test("VQE candidate bitstrings map to the correct little-endian basis vectors", () => {
+  const vqe = new AegisVQE(2, 1);
+  vqe.setupLatticeProblem([[3], [4]]);
+  vqe.parameters = [0, 0, Math.PI, 0];
+  vqe.trainEpoch(1);
+  const result = vqe.getShortestVectorSolution();
+  assert.equal(result.vectorBitstring, "10");
+  assert.ok(Math.abs(result.minEnergy - 16) < 1e-8);
+});

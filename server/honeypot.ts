@@ -39,7 +39,7 @@ export interface FirewallRule {
   id: string;
   ip: string;
   reason: string;
-  firewallTool: "iptables" | "ufw" | "ip-route" | "kernel-socket";
+  firewallTool: "iptables" | "ip6tables" | "ufw" | "ip-route" | "kernel-socket";
   commandExecuted: string;
   executionStatus: "EXECUTED" | "CONTAINER_ENFORCED" | "ACTIVE" | "NOT_ENFORCED" | "SIMULATED";
   bannedAt: string;
@@ -118,12 +118,12 @@ export class FirewallManager {
 
     const parts = command.trim().split(/\s+/);
     const [binary, ...args] = parts;
-    const ipArg = binary === "iptables" ? args[3]
+    const ipArg = (binary === "iptables" || binary === "ip6tables") ? args[3]
       : binary === "ufw" ? (args[0] === "delete" ? args[3] : args[2])
       : binary === "ip" ? args[3]
       : undefined;
     const allowed =
-      (binary === "iptables" && args.length === 6 && (args[0] === "-I" || args[0] === "-D") && args[1] === "INPUT" && args[2] === "-s" && args[4] === "-j" && args[5] === "DROP") ||
+      ((binary === "iptables" || binary === "ip6tables") && args.length === 6 && (args[0] === "-I" || args[0] === "-D") && args[1] === "INPUT" && args[2] === "-s" && args[4] === "-j" && args[5] === "DROP") ||
       (binary === "ufw" && args.length === 3 && args[0] === "deny" && args[1] === "from") ||
       (binary === "ufw" && args.length === 4 && args[0] === "delete" && args[1] === "deny" && args[2] === "from") ||
       (binary === "ip" && args.length === 4 && args[0] === "route" && (args[1] === "add" || args[1] === "del") && args[2] === "blackhole");
@@ -170,10 +170,11 @@ export class FirewallManager {
 
     const cleanIp = sanitizeIp(rawClean);
 
-    let command = `iptables -I INPUT -s ${cleanIp} -j DROP`;
-    if (preferredTool === "ufw") {
+    const selectedTool = preferredTool === "iptables" && net.isIP(cleanIp) === 6 ? "ip6tables" : preferredTool;
+    let command = `${selectedTool} -I INPUT -s ${cleanIp} -j DROP`;
+    if (selectedTool === "ufw") {
       command = `ufw deny from ${cleanIp}`;
-    } else if (preferredTool === "ip-route") {
+    } else if (selectedTool === "ip-route") {
       command = `ip route add blackhole ${cleanIp}`;
     }
 
@@ -184,7 +185,7 @@ export class FirewallManager {
       id,
       ip: cleanIp,
       reason,
-      firewallTool: preferredTool,
+      firewallTool: selectedTool,
       commandExecuted: command,
       executionStatus: execResult.success ? "EXECUTED" : "NOT_ENFORCED",
       bannedAt: new Date().toLocaleTimeString(),
@@ -205,7 +206,7 @@ export class FirewallManager {
     const existing = this.rules.get(cleanIp) || this.rules.get(rawClean);
     if (!existing) return false;
 
-    let command = `iptables -D INPUT -s ${cleanIp} -j DROP`;
+    let command = `${existing.firewallTool === "ip6tables" ? "ip6tables" : "iptables"} -D INPUT -s ${cleanIp} -j DROP`;
     if (existing.firewallTool === "ufw") {
       command = `ufw delete deny from ${cleanIp}`;
     } else if (existing.firewallTool === "ip-route") {

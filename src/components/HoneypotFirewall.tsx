@@ -122,19 +122,19 @@ export function HoneypotFirewall() {
       }));
     });
 
-    socket.on("firewall_blocked", (rule: FirewallRule) => {
+    socket.on("application_block_ledger_updated", (rule: FirewallRule) => {
       setFirewallRules((prev) => [rule, ...prev.filter((r) => r.ip !== rule.ip)]);
       setStatus((prev) => ({ ...prev, bannedIpsCount: 0, applicationBlockLedgerCount: (prev.applicationBlockLedgerCount || 0) + 1 }));
       showToast(`Application block ledger updated for ${rule.ip}; host firewall unchanged.`, "warn");
     });
 
-    socket.on("firewall_unbanned", (data: { ip: string }) => {
+    socket.on("application_block_ledger_removed", (data: { ip: string }) => {
       setFirewallRules((prev) => prev.filter((r) => r.ip !== data.ip));
       setStatus((prev) => ({ ...prev, bannedIpsCount: 0, applicationBlockLedgerCount: Math.max(0, (prev.applicationBlockLedgerCount || 0) - 1) }));
       showToast(`Rule revoked for IP ${data.ip}`, "success");
     });
 
-    socket.on("firewall_rules_cleared", () => {
+    socket.on("application_block_ledger_cleared", () => {
       setFirewallRules([]);
       setStatus((prev) => ({ ...prev, bannedIpsCount: 0, applicationBlockLedgerCount: 0 }));
       showToast("Application block ledger cleared; host firewall unchanged.", "success");

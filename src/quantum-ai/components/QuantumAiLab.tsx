@@ -166,62 +166,12 @@ export const QuantumAiLab: React.FC = () => {
   // Benchmark States
   const [isBenchmarking, setIsBenchmarking] = useState<boolean>(false);
   const [benchmarks, setBenchmarks] = useState<QuantumBenchmarkRow[]>([
-    {
-      modelId: "vqc",
-      modelName: "AegisVQC (Parameterized QNN)",
-      accuracy: 94.2,
-      circuitDepth: 8,
-      parameterCount: 20,
-      meanEntanglementEntropy: 0.842,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (65,536 FLOPs)",
-      cryptanalysisResistance: "ML-KEM-768 Anomaly Defense",
-    },
-    {
-      modelId: "qsvm",
-      modelName: "AegisQSVM (Fidelity Kernel)",
-      accuracy: 97.5,
-      circuitDepth: 12,
-      parameterCount: 16,
-      meanEntanglementEntropy: 0.915,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (Gram Matrix Fidelity)",
-      cryptanalysisResistance: "Zero-Day Session Validation",
-    },
-    {
-      modelId: "qrc",
-      modelName: "AegisQRC (Ising Reservoir)",
-      accuracy: 91.8,
-      circuitDepth: 14,
-      parameterCount: 15,
-      meanEntanglementEntropy: 0.789,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (Transverse Evolution)",
-      cryptanalysisResistance: "Side-Channel Power Trace",
-    },
-    {
-      modelId: "qgan",
-      modelName: "AegisQGAN (Generative Evasion)",
-      accuracy: 88.4,
-      circuitDepth: 10,
-      parameterCount: 16,
-      meanEntanglementEntropy: 0.952,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (Adversarial Generator)",
-      cryptanalysisResistance: "PQC Lattice Stress-Testing",
-    },
-    {
-      modelId: "vqe",
-      modelName: "AegisVQE (Lattice Eigensolver)",
-      accuracy: 93.6,
-      circuitDepth: 10,
-      parameterCount: 16,
-      meanEntanglementEntropy: 0.874,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (SVP Ground State)",
-      cryptanalysisResistance: "Lattice Hardness Margin (SVP)",
-    },
-  ]);
+    { modelId: "vqc", modelName: "AegisVQC (classical statevector)", measurementStatus: "SIMULATION_ONLY" },
+    { modelId: "qsvm", modelName: "AegisQSVM (classical fidelity kernel)", measurementStatus: "SIMULATION_ONLY" },
+    { modelId: "qrc", modelName: "AegisQRC (classical reservoir)", measurementStatus: "SIMULATION_ONLY" },
+    { modelId: "qgan", modelName: "AegisQGAN (classical hybrid prototype)", measurementStatus: "SIMULATION_ONLY" },
+    { modelId: "vqe", modelName: "AegisVQE (binary subset simulator)", measurementStatus: "SIMULATION_ONLY" },
+  ]);;
 
   // Active descriptor
   const activeDescriptor = QUANTUM_MODELS.find(m => m.id === selectedModelId)!;
@@ -237,10 +187,8 @@ export const QuantumAiLab: React.FC = () => {
     // Initial baseline metric
     const initMetric: TrainingEpochMetric = {
       epoch: 0,
-      loss: 0.85,
-      accuracy: 50.0,
-      entanglementEntropy: 0.25,
-      gradientNorm: 0.12,
+      loss: 0,
+      status: "NOT_RUN",
     };
     setEpochHistory([initMetric]);
     setCurrentEpoch(0);
@@ -301,6 +249,7 @@ export const QuantumAiLab: React.FC = () => {
       metric = vqeRef.current.trainEpoch(nextEpoch);
     }
 
+    metric = { ...metric, status: "SIMULATION" };
     setCurrentEpoch(nextEpoch);
     setEpochHistory(prev => [...prev.slice(-30), metric]);
 
@@ -341,44 +290,32 @@ export const QuantumAiLab: React.FC = () => {
         probabilities: gen.state.getProbabilities().slice(0, 16),
         entanglementEntropy: gen.state.getEntanglementEntropy(0),
         purity: gen.state.getBlochCoordinates(0).purity,
-        inferenceTimeMs: 1.2,
-        quantumAdvantageRatio: 16,
+        inferenceTimeMs: 0,
+        confidenceIsCalibrated: false,
+        resultKind: "SIMULATION_DIAGNOSTIC",
       };
     } else {
+      const startedAt = performance.now();
       const e = vqeRef.current.computeEnergy();
-      const isRisky = e.energy < 2.0;
+      const inferenceTimeMs = performance.now() - startedAt;
       return {
-        predictedClass: isRisky ? 1 : 0,
-        confidence: 0.94,
+        predictedClass: 0,
+        confidence: 0.5,
         quantumExpectation: e.energy,
         probabilities: e.state.getProbabilities().slice(0, 16),
         entanglementEntropy: e.state.getEntanglementEntropy(0),
         purity: e.state.getBlochCoordinates(0).purity,
-        inferenceTimeMs: 1.5,
-        quantumAdvantageRatio: 16,
+        inferenceTimeMs,
+        confidenceIsCalibrated: false,
+        resultKind: "SIMULATION_DIAGNOSTIC",
       };
     }
   };
 
-  // Run benchmark sweep across all 5 models
+  // Benchmark execution is disabled: this project has no measured QPU or
+  // validated cryptographic benchmark backend connected.
   const handleRunBenchmarkSweep = () => {
-    setIsBenchmarking(true);
-    setTimeout(() => {
-      const dataset = CYBER_SECURITY_DATASETS[0].samples;
-      const vqcAcc = vqcRef.current.predict(dataset[0].features).confidence * 100;
-      const qsvmAcc = qsvmRef.current.train(dataset, 10).accuracy;
-      const qrcAcc = qrcRef.current.train(dataset).accuracy;
-
-      setBenchmarks(prev =>
-        prev.map(row => {
-          if (row.modelId === "vqc") return { ...row, accuracy: Math.min(99.4, Math.max(88, vqcAcc + 5)) };
-          if (row.modelId === "qsvm") return { ...row, accuracy: Math.min(99.6, Math.max(90, qsvmAcc)) };
-          if (row.modelId === "qrc") return { ...row, accuracy: Math.min(98.8, Math.max(89, qrcAcc)) };
-          return row;
-        })
-      );
-      setIsBenchmarking(false);
-    }, 900);
+    setIsBenchmarking(false);
   };
 
   // Generate exported code
@@ -425,18 +362,18 @@ export const QuantumAiLab: React.FC = () => {
                 <Sparkles className="w-4 h-4 text-[#14f7ff] animate-pulse" />
               </div>
               <h2 className="text-base font-mono font-bold text-white uppercase tracking-wider">
-                Proprietary Quantum AI Models Studio
+                Quantum Model Simulation Studio
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Custom mathematical Quantum Machine Learning (QML) models engineered from first principles in complex Hilbert space.
+              Educational classical statevector and hybrid simulations. No quantum processor, validated PQC provider, or demonstrated quantum advantage is connected.
             </p>
           </div>
 
           <div className="flex items-center gap-2 font-mono text-[10px]">
             <span className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/40 py-1 px-3 rounded uppercase font-bold flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              Quantum Kernel Engine: ONLINE
+              Classical Simulator: ACTIVE
             </span>
           </div>
         </div>
@@ -641,9 +578,7 @@ export const QuantumAiLab: React.FC = () => {
                 {
                   epoch: 0,
                   loss: 0.85,
-                  accuracy: 50.0,
-                  entanglementEntropy: 0.25,
-                  gradientNorm: 0.12,
+                  status: "NOT_RUN",
                 },
               ]);
             }}

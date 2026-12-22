@@ -44,69 +44,43 @@ export class AegisQRC {
    * Evolve quantum reservoir with injected feature vector u
    * Returns high-dimensional observable expectation vector
    */
-  processSample(features: number[]): {
-    stateVector: number[];
-    quantumState: QuantumState;
-  } {
+  buildCircuit(features: number[]): QuantumCircuit {
     this.validateFeatures(features);
     const circuit = new QuantumCircuit(this.numQubits);
-
-    // Initial state preparation with input injection
     for (let q = 0; q < this.numQubits; q++) {
       circuit.h(q);
-      const val = features[q];
-      circuit.ry(q, val);
+      circuit.ry(q, features[q]);
     }
-
-    // Unitary Time Evolution under Ising Hamiltonian H = sum J_ij Z_i Z_j + sum h_i X_i
-    // Suzuki-Trotter decomposition steps
     for (let step = 0; step < this.evolutionSteps; step++) {
       const dt = 0.4;
-
-      // 1. Two-body Ising ZZ interactions: exp(-i * J_ij * dt * Z_i Z_j)
       for (let i = 0; i < this.numQubits; i++) {
         for (let j = i + 1; j < this.numQubits; j++) {
-          const J_ij = this.couplingMatrix[i][j];
-          const angle = 2 * J_ij * dt;
+          const angle = 2 * this.couplingMatrix[i][j] * dt;
           circuit.cnot(i, j);
           circuit.rz(j, angle);
           circuit.cnot(i, j);
         }
       }
-
-      // 2. Transverse field X rotations: exp(-i * h_i * dt * X_i)
-      for (let i = 0; i < this.numQubits; i++) {
-        const h_i = this.transverseFields[i];
-        circuit.rx(i, 2 * h_i * dt);
-      }
+      for (let i = 0; i < this.numQubits; i++) circuit.rx(i, 2 * this.transverseFields[i] * dt);
     }
+    return circuit;
+  }
 
-    const finalState = circuit.execute();
-
-    // Extract reservoir observable state vector S(t):
-    // 1. Bias term: 1.0
-    // 2. Single-qubit Pauli Z expectations: <Z_i>
-    // 3. Single-qubit Pauli X expectations: <X_i>
-    // 4. Two-qubit correlation expectations: <Z_i Z_j>
+  processSample(features: number[]): {
+    stateVector: number[];
+    quantumState: QuantumState;
+  } {
+    const finalState = this.buildCircuit(features).execute();
     const reservoirState: number[] = [1.0];
-
     for (let i = 0; i < this.numQubits; i++) {
       reservoirState.push(finalState.expectationPauliZ(i));
       reservoirState.push(finalState.expectationPauliX(i));
     }
-
     for (let i = 0; i < this.numQubits; i++) {
-      for (let j = i + 1; j < this.numQubits; j++) {
-        reservoirState.push(finalState.expectationPauliZZ(i, j));
-      }
+      for (let j = i + 1; j < this.numQubits; j++) reservoirState.push(finalState.expectationPauliZZ(i, j));
     }
-
-    return {
-      stateVector: reservoirState,
-      quantumState: finalState,
-    };
+    return { stateVector: reservoirState, quantumState: finalState };
   }
-
   /**
    * Train readout weights in closed-form via Tikhonov-regularized Ridge Regression:
    * W = (S^T S + lambda * I)^(-1) S^T Y

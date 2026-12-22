@@ -29,6 +29,8 @@ export interface HoneypotLogEntry {
   command?: string;
   blocked: boolean;
   firewallRule?: string;
+  provenance?: "OBSERVED_CONNECTION" | "SIMULATION";
+  enforcementScope?: "APPLICATION_LEDGER_ONLY" | "NONE";
   severity: "INFO" | "WARN" | "CRITICAL";
 }
 
@@ -204,10 +206,12 @@ export class HoneypotEngine {
       telnetOnline: !!this.telnetServer,
       telnetPort: this.telnetPort,
       webTrapsOnline: process.env.AEGIS_ENABLE_WEB_HONEYPOT === "true",
-      totalConnectionsCaught: this.stats.totalConnections + this.logs.length,
+      totalConnectionsCaught: this.stats.totalConnections,
       totalCredentialsHarvested: this.stats.totalCredentials,
       totalMaliciousCommands: this.stats.totalCommands,
-      bannedIpsCount: this.firewall.getRules().length,
+      bannedIpsCount: 0,
+      applicationBlockLedgerCount: this.firewall.getRules().length,
+      hostFirewallEnforced: false,
       autoBlockEnabled: this.firewall.isAutoBlockEnabled()
     };
   }
@@ -215,6 +219,8 @@ export class HoneypotEngine {
   public recordLog(entry: Omit<HoneypotLogEntry, "id" | "timestamp" | "rawTimestamp">): HoneypotLogEntry {
     const fullEntry: HoneypotLogEntry = {
       ...entry,
+      provenance: entry.provenance || "OBSERVED_CONNECTION",
+      enforcementScope: entry.blocked ? "APPLICATION_LEDGER_ONLY" : "NONE",
       id: `hp_log_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       timestamp: new Date().toLocaleTimeString(),
       rawTimestamp: Date.now()
@@ -662,6 +668,7 @@ export class HoneypotEngine {
       );
 
       return this.recordLog({
+        provenance: "SIMULATION",
         service: "SSH",
         port: 2222,
         sourceIp: targetIp,
@@ -687,6 +694,7 @@ export class HoneypotEngine {
       );
 
       return this.recordLog({
+        provenance: "SIMULATION",
         service: "TELNET",
         port: 2323,
         sourceIp: targetIp,
@@ -712,6 +720,7 @@ export class HoneypotEngine {
       );
 
       return this.recordLog({
+        provenance: "SIMULATION",
         service: "WEB",
         port: 3000,
         sourceIp: targetIp,
@@ -732,6 +741,7 @@ export class HoneypotEngine {
       );
 
       return this.recordLog({
+        provenance: "SIMULATION",
         service: "SATCOM",
         port: 2323,
         sourceIp: targetIp,

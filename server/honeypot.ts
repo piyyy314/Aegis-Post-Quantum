@@ -313,7 +313,8 @@ export class HoneypotEngine {
       totalConnectionsCaught: this.stats.totalConnections + this.logs.length,
       totalCredentialsHarvested: this.stats.totalCredentials,
       totalMaliciousCommands: this.stats.totalCommands,
-      bannedIpsCount: this.firewall.getRules().length,
+      firewallRulesRecordedCount: this.firewall.getRules().length,
+      bannedIpsCount: this.firewall.getRules().filter(rule => rule.active && rule.executionStatus === "EXECUTED").length,
       autoBlockEnabled: this.firewall.isAutoBlockEnabled()
     };
   }

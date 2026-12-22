@@ -4,6 +4,7 @@ import { FirewallManager, HoneypotEngine, isValidIp } from "../server/honeypot";
 import { Complex } from "../src/quantum-ai/core/Complex";
 import { QuantumState } from "../src/quantum-ai/core/QuantumState";
 import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
+import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
 
 test("host firewall enforcement is disabled by default", async () => {
   const firewall = new FirewallManager();
@@ -97,4 +98,35 @@ test("SWAP exchanges two qubit basis states and contributes two-qubit depth", ()
 test("circuit noise model rejects invalid rates", () => {
   const circuit = new QuantumCircuit(1).h(0);
   assert.throws(() => circuit.execute(undefined, { type: "phase_damping", errorRate: 2 }), /\[0, 1\]/);
+});
+
+test("VQE does not claim a result before training", () => {
+  const model = new AegisVQE(2, 1);
+  const result = model.getShortestVectorSolution();
+  assert.equal(result.status, "NOT_RUN");
+  assert.equal(result.minEnergy, null);
+  assert.equal(result.vectorBitstring, null);
+});
+
+test("VQE rejects malformed and rank-deficient basis matrices", () => {
+  const model = new AegisVQE(2, 1);
+  assert.throws(() => model.setupLatticeProblem([[1, 0], [1]]), /equal row lengths/i);
+  assert.throws(() => model.setupLatticeProblem([[1, 0], [2, 0]]), /linearly independent/i);
+});
+
+test("VQE binary subset energy excludes the all-zero coefficient state", () => {
+  const model = new AegisVQE(1, 1);
+  model.setupLatticeProblem([[3]]);
+  model.parameters = [0, 0];
+  const zeroStateEnergy = model.computeEnergy().energy;
+  model.parameters = [Math.PI, 0];
+  const nonZeroStateEnergy = model.computeEnergy().energy;
+  assert.ok(zeroStateEnergy > nonZeroStateEnergy);
+  assert.ok(Math.abs(nonZeroStateEnergy - 9) < 1e-8);
+});
+
+test("VQE training metrics do not invent classification accuracy", () => {
+  const model = new AegisVQE(2, 1);
+  const metric = model.trainEpoch(1);
+  assert.equal("accuracy" in metric, false);
 });

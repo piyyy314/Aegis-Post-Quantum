@@ -56,7 +56,7 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
       "Kyber-768 Decapsulation Anomaly Classification",
       "Quantum Entropy Depletion Early Warning",
     ],
-    theoreticalAdvantage: "Exponential Hilbert Space Representation (2^N complex dimensions with polynomial parameter scaling)",
+    theoreticalAdvantage: "2^N-dimensional statevector representation; no runtime advantage has been established.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
@@ -73,7 +73,7 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
       "Non-Linear Telemetry Entropy Boundary Separation",
       "Hardware Co-Processor Firmware Tamper Detection",
     ],
-    theoreticalAdvantage: "Quantum Geometric Advantage (Kernel matrices provably hard to estimate classically)",
+    theoreticalAdvantage: "Fidelity-kernel feature map in a classical statevector simulator; computational hardness and advantage are unproven.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
@@ -90,7 +90,7 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
       "High-Speed Packet Intercept Pattern Tracking",
       "Photonic Physical Layer QKD Drift Compensation",
     ],
-    theoreticalAdvantage: "Zero Vanishing Gradients + Instantaneous O(1) Matrix Closed-Form Training",
+    theoreticalAdvantage: "Classical ridge-regression readout over simulator-generated observables; no O(1) runtime claim is established.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 3,
@@ -107,7 +107,7 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
       "Synthetic Quantum Noise Injection for Fuzzing",
       "Evasion Defense Model Verification",
     ],
-    theoreticalAdvantage: "Generates high-dimensional non-Gaussian quantum error distributions that classical generators miss",
+    theoreticalAdvantage: "Synthetic statevector-derived perturbations; superiority to classical generators has not been demonstrated.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
@@ -124,7 +124,7 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
       "Lattice Cryptanalysis Quantum Hardness Audit",
       "Post-Quantum Modulus Security Margin Estimation",
     ],
-    theoreticalAdvantage: "Simulates actual quantum adversary algorithms attacking lattice hardness assumptions",
+    theoreticalAdvantage: "Restricted binary subset-lattice optimization toy model; not a general SVP solver or cryptographic attack.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
@@ -198,7 +198,7 @@ export const QuantumAiLab: React.FC = () => {
 
   // Current active circuit to render
   const getCurrentCircuit = (): QuantumCircuit => {
-    const dummyFeatures = [1.2, 2.1, 0.8, 1.9];
+    const dummyFeatures = Array.from({ length: numQubits }, (_, index) => [1.2, 2.1, 0.8, 1.9][index % 4]);
     if (selectedModelId === "vqc") {
       return vqcRef.current.buildCircuit(dummyFeatures);
     } else if (selectedModelId === "qsvm") {

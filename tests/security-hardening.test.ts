@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FirewallManager, HoneypotEngine, isValidIp } from "../server/honeypot";
+import { FirewallManager, HoneypotEngine, isValidIp, sanitizeIp } from "../server/honeypot";
 import { Complex } from "../src/quantum-ai/core/Complex";
 import { QuantumState } from "../src/quantum-ai/core/QuantumState";
 import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
@@ -275,4 +275,19 @@ test("QRC training labels resubstitution accuracy and omits advantage claims", (
   const result = model.predict([1.0]);
   assert.equal(result.confidenceIsCalibrated, false);
   assert.equal("quantumAdvantageRatio" in result, false);
+});
+
+test("invalid IP input is rejected rather than replaced with a reserved fallback", async () => {
+  const firewall = new FirewallManager();
+  await assert.rejects(() => firewall.blockIp("not-an-ip"), /invalid IP/i);
+  assert.throws(() => sanitizeIp("not-an-ip"), /invalid IP/i);
+  assert.equal(firewall.getRules().length, 0);
+});
+
+test("application block ledger never claims host packet drops", async () => {
+  const firewall = new FirewallManager();
+  const rule = await firewall.blockIp("203.0.113.19", "test");
+  assert.equal(rule.executionStatus, "NOT_ENFORCED");
+  assert.equal(rule.packetsDropped, 0);
+  assert.equal(firewall.isBlocked("203.0.113.19"), true);
 });

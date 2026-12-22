@@ -8,11 +8,11 @@ import { BreachSimulation } from "./BreachSimulation";
 
 export function ThreatMonitor() {
   const [activeMonitorTab, setActiveMonitorTab] = useState<"defenses" | "breachLab">("defenses");
-  const [breachDetectionActive, setBreachDetectionActive] = useState(true);
-  const [countermeasuresArmed, setCountermeasuresArmed] = useState(true);
-  const [selfHealingEnabled, setSelfHealingEnabled] = useState(true);
-  const [zeroTrustLevel, setZeroTrustLevel] = useState("MAXIMUM");
-  const [deceptionTech, setDeceptionTech] = useState(true);
+  const [breachDetectionActive, setBreachDetectionActive] = useState(false);
+  const [countermeasuresArmed, setCountermeasuresArmed] = useState(false);
+  const [selfHealingEnabled, setSelfHealingEnabled] = useState(false);
+  const [zeroTrustLevel, setZeroTrustLevel] = useState("SIMULATION");
+  const [deceptionTech, setDeceptionTech] = useState(false);
   
   const [currentScenario, setCurrentScenario] = useState<string | null>(null);
   const [scenarioProgress, setScenarioProgress] = useState(0);
@@ -21,27 +21,14 @@ export function ThreatMonitor() {
   const [threatFilter, setThreatFilter] = useState<"all" | "classical" | "quantum">("all");
   const [logs, setLogs] = useState<LogEntry[]>([
     {
-      id: "1",
+      id: "simulation-mode",
       timestamp: new Date().toLocaleTimeString(),
-      component: "AEGIS-IDS",
-      message: "Suite Engine initialized. Framework Secure ID: AEGIS-ULTRA-" + Math.random().toString(16).substring(2, 10).toUpperCase(),
-      level: "INFO"
-    },
-    {
-      id: "2",
-      timestamp: new Date().toLocaleTimeString(),
-      component: "ZERO-TRUST",
-      message: "Continuous validation model active. Enforcing maximum microsegmentation.",
-      level: "SECURE"
-    },
-    {
-      id: "3",
-      timestamp: new Date().toLocaleTimeString(),
-      component: "DECEPTION-ENG",
-      message: "All 4 honeytoken decoy files loaded in root namespace.",
-      level: "INFO"
+      component: "SIMULATION",
+      message: "Threat Monitor loaded in simulation mode. No host telemetry, IDS sensor, autonomous repair, or live honeypot is connected.",
+      level: "INFO",
+      threatType: "system"
     }
-  ]);
+  ]);;
 
   const logContainerRef = useRef<HTMLDivElement>(null);
 
@@ -51,42 +38,8 @@ export function ThreatMonitor() {
     }
   }, [logs]);
 
-  // Periodic simulated idle logs
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (currentScenario) return; // don't add generic logs during active attack
-      
-      const comp = ["AEGIS-IDS", "ZERO-TRUST", "BEHAVIORAL-BIOM", "SELF-HEAL"][Math.floor(Math.random() * 4)];
-      const msgs = {
-        "AEGIS-IDS": [
-          "No anomalous network patterns detected in last 5000ms.",
-          "Verifying packet signatures against post-quantum standards.",
-          "Network packet drift score: 0.002% (perfectly stable)."
-        ],
-        "ZERO-TRUST": [
-          "Re-authenticating ephemeral key exchanges on channel SIG-4.",
-          "Validating least privilege access list for microservices.",
-          "System integrity level verified as undamaged."
-        ],
-        "BEHAVIORAL-BIOM": [
-          "Typing rhythm verification score: 98.4% pattern match.",
-          "Keystroke telemetry normalized against reference matrix.",
-          "Continuous user presence confirmed by biometrics."
-        ],
-        "SELF-HEAL": [
-          "Running background diagnostic scan of core directories.",
-          "System state snapshot matches reference SHA3-256 ledger.",
-          "Configuration integrity validation: OK."
-        ]
-      }[comp];
-
-      const chosenMsg = msgs[Math.floor(Math.random() * msgs.length)];
-
-      addLog(comp, chosenMsg, "INFO");
-    }, 7000);
-
-    return () => clearInterval(interval);
-  }, [currentScenario]);
+  // No periodic synthetic "live telemetry" is generated. Events appear only
+  // when an operator explicitly launches a local breach simulation.
 
   // Attack scenario simulation tick
   useEffect(() => {
@@ -99,8 +52,8 @@ export function ThreatMonitor() {
             clearInterval(timer);
             // Finish scenario
             setTimeout(() => {
-              addLog("SELF-HEAL", `✨ Automatic system restoration COMPLETE. Mitigated: ${currentScenario}`, "SECURE");
-              addLog("AEGIS-IDS", `🛡️ All core systems reported back to safe states. Threat cleared.`, "SECURE");
+              addLog("SELF-HEAL", `✨ Simulated recovery sequence complete; no host repair occurred. Scenario: ${currentScenario}`, "SECURE");
+              addLog("AEGIS-IDS", `🛡️ Simulation finished. No live system state was changed.`, "SECURE");
               setCurrentScenario(null);
               setActiveThreats([]);
               setShieldHealth(100);
@@ -110,26 +63,26 @@ export function ThreatMonitor() {
 
           // Trigger midpoint restoration events
           if (next === 25) {
-            addLog("AEGIS-IDS", `⚠️ Active penetration vector recognized. Threat type: ${currentScenario}`, "WARN");
+            addLog("AEGIS-IDS", `⚠️ Simulated scenario step reached. Scenario type: ${currentScenario}`, "WARN");
             if (deceptionTech) {
-              addLog("DECEPTION-ENG", "🪤 Deploying virtual honeypot redirects. Feeding attacker fake state registers.", "SECURE");
+              addLog("DECEPTION-ENG", "🪤 Simulation: decoy redirect event; no network redirect or host honeypot action occurred.", "SECURE");
             }
           } else if (next === 50) {
             setShieldHealth(prevH => Math.max(prevH - 25, 45));
-            addLog("AEGIS-IDS", "🚨 Core memory bounds breached! Core isolation protocols triggered.", "CRITICAL");
+            addLog("AEGIS-IDS", "🚨 Simulated memory-boundary event; no host memory or isolation state was changed.", "CRITICAL");
             if (selfHealingEnabled) {
-              addLog("SELF-HEAL", "💫 Self-healing triggered: Isolating corrupted runtime namespaces, reloading reference image.", "COUNTER");
+              addLog("SELF-HEAL", "💫 Simulated recovery action; no runtime namespace was isolated or reloaded.", "COUNTER");
             } else {
-              addLog("AEGIS-IDS", "❌ Warning: Self-healing disabled. Host structure is suffering sustained degradation.", "WARN");
+              addLog("AEGIS-IDS", "❌ Simulation recovery option disabled; no host degradation is occurring.", "WARN");
             }
           } else if (next === 75) {
             if (selfHealingEnabled) {
               setShieldHealth(prevH => Math.min(prevH + 35, 90));
-              addLog("SELF-HEAL", "🔄 Configuration repair active. Re-encrypting active buffers using ML-KEM-1024.", "COUNTER");
-              addLog("ZERO-TRUST", "🔒 Session keys revoked and hard reset across all segmented boundaries.", "SECURE");
+              addLog("SELF-HEAL", "🔄 Simulated configuration-repair step; no buffers or cryptographic settings were changed.", "COUNTER");
+              addLog("ZERO-TRUST", "🔒 Simulated session-reset message; no session keys or network boundaries were changed.", "SECURE");
             }
             if (countermeasuresArmed) {
-              addLog("COUNTER-OFF", "⚔️ Active retaliatory attribution: Correlating attacker node structure to AS-89912.", "COUNTER");
+              addLog("COUNTER-OFF", "⚔️ Simulated forensic correlation step; no attribution or network action is performed.", "COUNTER");
             }
           }
 
@@ -238,7 +191,7 @@ export function ThreatMonitor() {
       addLog("AEGIS-IDS", "🕵️ Correlating lateral server attempts. Threat actor tracks match persistent state indicators.", "WARN");
     } else if (type === "QUANTUM_DECRYPTION") {
       addLog("AEGIS-IDS", "💾 Detected packet store interception. Attackers are harvesting ciphertexts for offline quantum decryption.", "CRITICAL");
-      addLog("AEGIS-IDS", "🔐 Defense Action: Switching live cryptographic context to ML-KEM-1024 standard.", "SECURE");
+      addLog("AEGIS-IDS", "🔐 Illustrative migration recommendation only; no cryptographic configuration is changed.", "SECURE");
     } else if (type === "API_FUZZ_ATTACK") {
       addLog("AEGIS-IDS", "⚡ Automated API endpoint fuzzer detected. High volume malformed inputs on /api/v1/auth.", "WARN");
     }
@@ -246,6 +199,9 @@ export function ThreatMonitor() {
 
   return (
     <div className="space-y-6">
+      <div className="rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 text-amber-100 text-xs font-mono">
+        SIMULATION ONLY — this component generates local visual scenarios and synthetic log messages. It is not connected to host sensors, production IDS/IPS, autonomous self-healing, live honeypots, or real quantum decryption.
+      </div>
       {/* Sub tabs inside ThreatMonitor */}
       <div className="flex bg-[#070c18] border border-white/5 rounded-lg p-1 gap-1 w-fit">
         <button
@@ -268,7 +224,7 @@ export function ThreatMonitor() {
           }`}
         >
           <AlertTriangle className="w-3.5 h-3.5 text-red-500 animate-pulse" />
-          Quantum Breach Lab
+          Breach Simulation Lab
         </button>
       </div>
 
@@ -309,8 +265,8 @@ export function ThreatMonitor() {
                 {/* IDS Toggle */}
                 <div className="flex items-center justify-between p-3 bg-[#0e162d] rounded-lg border border-[#14f7ff]/5">
                   <div>
-                    <span className="block text-white font-semibold font-sans text-xs">Continuous IDS Monitoring</span>
-                    <span className="block text-xs text-white/50 font-mono">Real-time heuristics</span>
+                    <span className="block text-white font-semibold font-sans text-xs">Simulated IDS messages</span>
+                    <span className="block text-xs text-white/50 font-mono">No host sensor connected</span>
                   </div>
                   <button 
                     onClick={() => {
@@ -330,8 +286,8 @@ export function ThreatMonitor() {
                 {/* Self-Healing System Toggle */}
                 <div className="flex items-center justify-between p-3 bg-[#0e162d] rounded-lg border border-[#14f7ff]/5">
                   <div>
-                    <span className="block text-white font-semibold font-sans text-xs">Autonomous Self-Healing</span>
-                    <span className="block text-xs text-white/50 font-mono">Sub-second recovery repair</span>
+                    <span className="block text-white font-semibold font-sans text-xs">Simulated recovery sequence</span>
+                    <span className="block text-xs text-white/50 font-mono">No host repair is performed</span>
                   </div>
                   <button 
                     onClick={() => {
@@ -351,13 +307,13 @@ export function ThreatMonitor() {
                 {/* Countermeasures Armed Toggle */}
                 <div className="flex items-center justify-between p-3 bg-[#0e162d] rounded-lg border border-[#14f7ff]/5">
                   <div>
-                    <span className="block text-white font-semibold font-sans text-xs">Attacker Countermeasures</span>
-                    <span className="block text-xs text-white/50 font-mono">Attribution & Interruption</span>
+                    <span className="block text-white font-semibold font-sans text-xs">Simulated response steps</span>
+                    <span className="block text-xs text-white/50 font-mono">No attribution or network action</span>
                   </div>
                   <button 
                     onClick={() => {
                       setCountermeasuresArmed(!countermeasuresArmed);
-                      addLog("COUNTER-OFF", `Active forensic response loop is ${!countermeasuresArmed ? "ARMED" : "DISARMED"}`, !countermeasuresArmed ? "SECURE" : "WARN");
+                      addLog("COUNTER-OFF", `Simulated forensic response flag is ${!countermeasuresArmed ? "ARMED" : "DISARMED"}`, !countermeasuresArmed ? "SECURE" : "WARN");
                     }}
                     className={`py-1 px-3 rounded-md font-mono text-[10px] uppercase font-bold tracking-wider transition-all border cursor-pointer ${
                       countermeasuresArmed 
@@ -372,8 +328,8 @@ export function ThreatMonitor() {
                 {/* Deception Technology */}
                 <div className="flex items-center justify-between p-3 bg-[#0e162d] rounded-lg border border-[#14f7ff]/5">
                   <div>
-                    <span className="block text-white font-semibold font-sans text-xs">Integrated Honeydecoys</span>
-                    <span className="block text-xs text-white/50 font-mono">Simulated traps & redirects</span>
+                    <span className="block text-white font-semibold font-sans text-xs">Synthetic decoy events</span>
+                    <span className="block text-xs text-white/50 font-mono">No live honeypot or redirect</span>
                   </div>
                   <button 
                     onClick={() => {
@@ -399,7 +355,7 @@ export function ThreatMonitor() {
                 <h3 className="font-mono text-base font-semibold text-white uppercase tracking-wider">Simulate Offensive Breach</h3>
               </div>
               <p className="text-xs text-white/60 font-sans mb-4">
-                Execute safe virtual penetration techniques to witness Aegis autonomous incident correlation and post-quantum mitigation steps in real time.
+                Run local visual scenarios only. No packets are sent, no host controls are changed, and no real mitigation is performed.
               </p>
 
               <div className="grid grid-cols-1 gap-2">
@@ -431,7 +387,7 @@ export function ThreatMonitor() {
                 >
                   <div className="font-mono text-xs font-sans">
                     <span className="block text-[#e01bbf] font-semibold font-mono tracking-wider group-hover:text-pink-300">03. Quantum Decryption Intercept</span>
-                    <span className="block text-[10px] text-white/50 mt-0.5">Harvests RSA traffic to decode via Shor's</span>
+                    <span className="block text-[10px] text-white/50 mt-0.5">Illustrates the HNDL concept; no ciphertext is collected or decrypted</span>
                   </div>
                   <Play className="w-4 h-4 text-[#e01bbf] group-hover:translate-x-1 transition-all shrink-0" />
                 </button>
@@ -457,7 +413,7 @@ export function ThreatMonitor() {
               <div className="flex items-center justify-between mb-4 border-b border-white/5 pb-3">
                 <div className="flex items-center gap-2">
                   <Activity className="w-5 h-5 text-[#14f7ff]" />
-                  <h3 className="font-mono text-sm font-semibold text-white uppercase tracking-wider">Visual Perimeter Shield Node Indicator</h3>
+                  <h3 className="font-mono text-sm font-semibold text-white uppercase tracking-wider">Simulated response visualization</h3>
                 </div>
                 <div className="flex items-center gap-3">
                   {currentScenario ? (
@@ -468,10 +424,10 @@ export function ThreatMonitor() {
                   ) : (
                     <div className="flex items-center gap-2 px-2.5 py-1 rounded bg-emerald-950 border border-emerald-800">
                       <div className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></div>
-                      <span className="font-mono text-[9.5px] text-emerald-400 font-bold tracking-wider font-semibold">ALL SENSORS NORMAL</span>
+                      <span className="font-mono text-[9.5px] text-emerald-400 font-bold tracking-wider font-semibold">SIMULATOR IDLE</span>
                     </div>
                   )}
-                  <span className="font-mono text-[11px] text-[#14f7ff]/60">Shield Integrity: <b className="text-[#14f7ff] font-bold">{shieldHealth}%</b></span>
+                  <span className="font-mono text-[11px] text-[#14f7ff]/60">Simulated shield indicator: <b className="text-[#14f7ff] font-bold">{shieldHealth}%</b></span>
                 </div>
               </div>
 
@@ -503,17 +459,17 @@ export function ThreatMonitor() {
                   {/* Connected Active Nodes */}
                   <div className="absolute -top-10 flex flex-col items-center gap-0.5 bg-[#090e1f] py-1 px-2 border border-[#14f7ff]/20 rounded shadow-lg">
                     <Lock className="w-3 text-emerald-400" />
-                    <span className="font-mono text-[8px] text-white/80 font-bold font-semibold">ML-KEM-1024</span>
+                    <span className="font-mono text-[8px] text-white/80 font-bold font-semibold">PQC MIGRATION TARGET</span>
                   </div>
 
                   <div className="absolute -bottom-10 flex flex-col items-center gap-0.5 bg-[#090e1f] py-1 px-2 border border-white/10 rounded">
                     <Radio className="w-3 h-3 text-[#14f7ff] animate-pulse" />
-                    <span className="font-mono text-[8px] text-white/80">HONEYNET</span>
+                    <span className="font-mono text-[8px] text-white/80">DECOY DEMO</span>
                   </div>
 
                   <div className="absolute -right-14 flex flex-col items-center gap-0.5 bg-[#090e1f] py-1 px-2 border border-pink-500/20 rounded">
                     <Zap className="w-3 h-3 text-pink-500" />
-                    <span className="font-mono text-[8px] text-white/80 font-bold font-semibold">IDS PROX</span>
+                    <span className="font-mono text-[8px] text-white/80 font-bold font-semibold">DEMO IDS</span>
                   </div>
                 </div>
 
@@ -554,7 +510,7 @@ export function ThreatMonitor() {
         />
       )}
 
-      {/* Real-time Incident Terminal Logs */}
+      {/* Simulation Event Log */}
       <div className="border border-[#14f7ff]/20 bg-[#060a13] rounded-xl p-5 overflow-hidden flex flex-col h-[280px]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/5 pb-2.5 mb-3 gap-2">
           <div className="flex items-center gap-2">

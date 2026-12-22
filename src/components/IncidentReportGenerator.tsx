@@ -62,8 +62,8 @@ export function IncidentReportGenerator({
   };
 
   // Determine active vulnerability severity
-  const isCritical = effectiveAudit.overallRiskScore >= 70;
-  const isHigh = effectiveAudit.overallRiskScore >= 35 && effectiveAudit.overallRiskScore < 70;
+  const isCritical = hasAuditResult && effectiveAudit.overallRiskScore >= 70;
+  const isHigh = hasAuditResult && effectiveAudit.overallRiskScore >= 35 && effectiveAudit.overallRiskScore < 70;
   const isNominal = hasAuditResult && effectiveAudit.overallRiskScore < 35;
 
   // Selected Cover Theme
@@ -175,8 +175,8 @@ export function IncidentReportGenerator({
 
   // Compute live forensic checksum
   useEffect(() => {
-    computeReportHash(`${incidentId}-${effectiveAudit.overallRiskScore}-${effectiveAudit.vulnerabilities.length}-${targetSystem}`).then(setForensicHash);
-  }, [incidentId, effectiveAudit, targetSystem]);
+    computeReportHash(JSON.stringify({ incidentId, targetSystem, classification, audit: effectiveAudit })).then(setForensicHash);
+  }, [incidentId, effectiveAudit, targetSystem, classification]);
 
   // Determine which image path is active based on selection
   const activeCoverSrc = useMemo(() => {
@@ -188,11 +188,12 @@ export function IncidentReportGenerator({
     if (selectedTheme === "compliant") return compliantCoverImg;
     if (selectedTheme === "executive") return executiveCoverImg;
 
-    // "auto" mode: select by vulnerability profile
+    // Without a supplied audit, use a neutral executive cover rather than implying compliance.
+    if (!hasAuditResult) return executiveCoverImg;
     if (isCritical) return criticalCoverImg;
     if (isHigh) return elevatedCoverImg;
     return compliantCoverImg;
-  }, [selectedTheme, isCritical, isHigh, customImageBase64]);
+  }, [selectedTheme, isCritical, isHigh, customImageBase64, hasAuditResult]);
 
   // Update target system when snippet name prop changes
   useEffect(() => {
@@ -360,6 +361,7 @@ export function IncidentReportGenerator({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md animate-fade-in">
+      {!hasAuditResult && <div className="mx-6 mt-4 rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 text-amber-100 text-xs font-mono">NO AUDIT RESULT SUPPLIED — this is a blank report template. It contains no verified incident findings, risk assessment, or FIPS compliance determination.</div>}
       <div className="bg-[#070c18] border border-[#14f7ff]/30 rounded-2xl w-full max-w-6xl max-h-[92vh] flex flex-col shadow-[0_0_50px_rgba(20,247,255,0.15)] overflow-hidden font-sans">
         
         {/* Top Header Bar */}
@@ -386,11 +388,11 @@ export function IncidentReportGenerator({
                     ? "bg-amber-950 text-amber-400 border-amber-800" 
                     : "bg-emerald-950 text-emerald-400 border-emerald-800"
                 }`}>
-                  {isCritical ? "CRITICAL BREACH PROFILE" : isHigh ? "ELEVATED RISK PROFILE" : "PQC COMPLIANT"}
+                  {!hasAuditResult ? "NO AUDIT DATA" : isCritical ? "CRITICAL FINDINGS REPORTED" : isHigh ? "ELEVATED FINDINGS REPORTED" : "LOW REPORTED RISK — NOT A COMPLIANCE CERTIFICATION"}
                 </span>
               </div>
               <p className="text-xs text-slate-400 font-mono mt-0.5">
-                AI Image Generation • Branded Multi-Page PDF Dossier • Forensic SHA-256 Sign-off
+                Optional cover art • Draft PDF report • Metadata SHA-256 digest (not a signature)
               </p>
             </div>
           </div>
@@ -479,7 +481,7 @@ export function IncidentReportGenerator({
                     Auto-Profile
                     {selectedTheme === "auto" && <Check className="w-3.5 h-3.5 text-[#14f7ff]" />}
                   </span>
-                  <span className="text-[9px] text-slate-500 mt-1">Adaptive to Score ({effectiveAudit.overallRiskScore}%)</span>
+                  <span className="text-[9px] text-slate-500 mt-1">{hasAuditResult ? `Adaptive to supplied score (${effectiveAudit.overallRiskScore}%)` : "Neutral cover; no audit supplied"}</span>
                 </button>
 
                 <button
@@ -593,7 +595,7 @@ export function IncidentReportGenerator({
             <div className="bg-[#0b1326] border border-white/10 rounded-xl p-4 space-y-3 font-mono">
               <div className="flex justify-between items-center">
                 <span className="text-xs font-bold text-white uppercase tracking-wider">Flaw Profile Summary</span>
-                <span className="text-xs font-extrabold text-[#14f7ff]">{effectiveAudit.overallRiskScore}% Risk</span>
+                <span className="text-xs font-extrabold text-[#14f7ff]">{hasAuditResult ? `${effectiveAudit.overallRiskScore}% supplied risk score` : "Risk not assessed"}</span>
               </div>
 
               <div className="space-y-1.5 text-[10.5px]">
@@ -614,10 +616,8 @@ export function IncidentReportGenerator({
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-300">
-                  <span>NIST FIPS 203 Status:</span>
-                  <span className={`font-bold ${effectiveAudit.overallRiskScore < 35 ? "text-emerald-400" : "text-red-400"}`}>
-                    {effectiveAudit.overallRiskScore < 35 ? "COMPLIANT" : "NON-COMPLIANT"}
-                  </span>
+                  <span>FIPS 203 validation status:</span>
+                  <span className="font-bold text-amber-300">NOT VALIDATED BY THIS AUDIT</span>
                 </div>
               </div>
             </div>
@@ -694,7 +694,7 @@ export function IncidentReportGenerator({
                           className="w-full h-full object-cover"
                         />
                         <div className="absolute top-2 right-2 bg-black/75 border border-red-500/60 px-2 py-0.5 rounded text-[8px] text-red-400 font-bold">
-                          RISK {effectiveAudit.overallRiskScore}%
+                          {hasAuditResult ? `SUPPLIED RISK ${effectiveAudit.overallRiskScore}%` : "RISK NOT ASSESSED"}
                         </div>
                       </div>
 
@@ -804,13 +804,13 @@ export function IncidentReportGenerator({
                         <div className="bg-[#0b1326] border border-white/10 p-1 rounded text-center">
                           <span className="block text-[6.5px] text-slate-400">INITIAL</span>
                           <span className="block text-[8.5px] font-bold text-slate-300">
-                            {timelinePoints.length > 0 ? (timelinePoints[0]?.riskScore ?? 0) : 0}%
+                            {hasAuditResult && timelinePoints.length > 0 ? `${timelinePoints[0]?.riskScore ?? 0}%` : "N/A"}
                           </span>
                         </div>
                         <div className="bg-[#0b1326] border border-red-500/30 p-1 rounded text-center">
                           <span className="block text-[6.5px] text-slate-400">PEAK THREAT</span>
                           <span className="block text-[8.5px] font-bold text-red-400">
-                            {timelinePoints.length > 0 ? Math.max(0, ...timelinePoints.map((p) => p.riskScore || 0)) : 0}%
+                            {hasAuditResult && timelinePoints.length > 0 ? `${Math.max(0, ...timelinePoints.map((p) => p.riskScore || 0))}%` : "N/A"}
                           </span>
                         </div>
                         <div className="bg-[#0b1326] border border-cyan-500/30 p-1 rounded text-center">

@@ -31,7 +31,7 @@ export const QuantumBenchmarkMatrix: React.FC<QuantumBenchmarkMatrixProps> = ({
             </h3>
           </div>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            No reproducible held-out benchmark results are currently available. All models execute in classical simulation.
+            No reproducible held-out benchmark results are currently available. The current dataset is hand-authored synthetic demo data; all models execute in classical simulation.
           </p>
         </div>
 

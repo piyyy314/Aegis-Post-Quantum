@@ -153,6 +153,19 @@ export class QuantumCircuit {
     return this;
   }
 
+  phase(target: number, thetaOrParam: number | string): this {
+    const isParam = typeof thetaOrParam === "string";
+    this.instructions.push({
+      id: `Phase_${target}_${this.instructions.length}`,
+      type: "Phase",
+      targets: [target],
+      paramName: isParam ? thetaOrParam : undefined,
+      paramValue: isParam ? undefined : thetaOrParam,
+    });
+    if (isParam && !this.parameters.has(thetaOrParam)) this.parameters.set(thetaOrParam, 0);
+    return this;
+  }
+
   cnot(control: number, target: number): this {
     this.instructions.push({
       id: `CNOT_${control}_${target}_${this.instructions.length}`,

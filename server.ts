@@ -278,129 +278,105 @@ app.post("/api/honeypot/simulate-attack", async (req, res) => {
 
 // AI Cryptographic Audit API Endpoint
 function runOfflineComplianceAudit(code: string) {
-  const vulnerabilities: any[] = [];
-  
-  if (code.includes("modulusLength: 1024")) {
-    vulnerabilities.push({
-      algorithm: "RSA-1024",
+  const rules = [
+    {
+      algorithm: "RSA-1024 key material",
+      pattern: /\bmodulusLength\s*:\s*1024\b/i,
       severity: "CRITICAL",
-      threat: "Quantum Cryptanalysis Threat: modulus size (1024 bits) is insecure against both classical cryptanalysis and Shor's quantum algorithm. Failure Channel: Shor's algorithm can factor the modulus and recover private keys.",
-      lineMatch: "modulusLength: 1024,",
-      pqcReplacement: "ML-KEM-768 or ML-KEM-1024 (FIPS 203)",
-      mitigationSteps: "Post-Quantum Remediation Selection: Transition to ML-KEM-768 or ML-KEM-1024. If relying on native Node.js crypto, utilize a PQC-compatible provider or library implementing NIST FIPS 203/204/205 standards. Immediate migration to FIPS 203 (ML-KEM/Kyber) is required for key encapsulation mechanisms, or hybrid schemes should be implemented if immediate FIPS-compliant library support is pending.",
-      pqcReplacementCode: "modulusLength: 3072, // Temporary fallback (Immediate transition to FIPS 203 ML-KEM recommended)"
-    });
-  }
-
-  if (code.includes("modulusLength: 2048")) {
-    vulnerabilities.push({
-      algorithm: "RSA-2048 Modulus Length",
-      severity: "CRITICAL",
-      threat: "Quantum Cryptanalysis Threat: Harvesting of active user session packages recorded. Active exchanges are vulnerable to retroactive decryption by Shor's algorithm.",
-      lineMatch: "modulusLength: 2048,",
-      pqcReplacement: "ML-KEM-1024 (Kyber-1024)",
-      mitigationSteps: "Transition recommended: Immediately migrate standard asymmetric RSA-2048 key exchange structures to NIST FIPS 203 ML-KEM-1024 to secure sessions against retroactive quantum cryptanalysis.",
-      pqcReplacementCode: "nistLevel: 5, // Upgraded to FIPS 203 ML-KEM-1024 (NIST Level 5) standard"
-    });
-  }
-
-  if (code.includes("modulusLength: 0")) {
-    vulnerabilities.push({
-      algorithm: "RSA",
-      severity: "CRITICAL",
-      threat: "Quantum computers can break RSA via Shor's algorithm, rendering asymmetric encryption useless.",
-      lineMatch: "const options = { modulusLength: 0, // Fast generation",
-      pqcReplacement: "ML-KEM (FIPS 203)",
-      mitigationSteps: "Remove RSA infrastructure entirely and migrate to Module-Lattice-Based Key-Encapsulation Mechanism (ML-KEM).",
-      pqcReplacementCode: "const options = { nistLevel: 3 }; // Upgraded to ML-KEM-768 standard"
-    });
-  }
-
-  if (code.includes("crypto.generateKeyPairSync('rsa'")) {
-    vulnerabilities.push({
-      algorithm: "RSA Key Generation",
-      severity: "CRITICAL",
-      threat: "Shor's algorithm can factor the modulus and recover private keys. Insecure against both classical cryptanalysis and Shor's quantum algorithm.",
-      lineMatch: "return crypto.generateKeyPairSync('rsa', options);",
-      pqcReplacement: "ML-KEM-768 or ML-KEM-1024 (FIPS 203)",
-      mitigationSteps: "Transition to ML-KEM-768 or ML-KEM-1024. If relying on native Node.js crypto, utilize a PQC-compatible provider or library implementing NIST FIPS 203/204/205 standards.",
-      pqcReplacementCode: "// Transition to ML-KEM-768 or ML-KEM-1024 (FIPS 203 Key Encapsulation standard)\n  return mlKemStream.createKeyPair({ nistLevel: 3 });"
-    });
-  }
-
-  if (code.includes("crypto.generateKeyPairSync('ml-kem-768'")) {
-    vulnerabilities.push({
-      algorithm: "crypto.generateKeyPairSync RSA fallback",
-      severity: "CRITICAL",
-      threat: "Invalid algorithm usage and reliance on legacy RSA key derivation patterns.",
-      lineMatch: "return crypto.generateKeyPairSync('ml-kem-768', { modulusLength: 0 });",
-      pqcReplacement: "ML-KEM-768",
-      mitigationSteps: "Utilize a NIST-approved PQC library capable of handling FIPS 203 key encapsulation.",
-      pqcReplacementCode: "return mlKemStream.createKeyPair({ nistLevel: 3 });"
-    });
-  }
-
-  if (code.includes("crypto.createHash('sha1')")) {
-    vulnerabilities.push({
+      score: 90,
+      threat: "RSA-1024 is below modern classical security recommendations and is also vulnerable to a sufficiently capable fault-tolerant quantum computer running Shor's algorithm.",
+      replacement: "For key establishment, evaluate ML-KEM (FIPS 203). For signatures, evaluate ML-DSA (FIPS 204) or SLH-DSA (FIPS 205). These are different primitives, not drop-in replacements.",
+      mitigation: "Identify the cryptographic operation, protocol, key lifecycle, and interoperability constraints. Replace weak RSA-1024 only through a reviewed protocol migration."
+    },
+    {
+      algorithm: "RSA-2048 key material",
+      pattern: /\bmodulusLength\s*:\s*2048\b|generateKeyPairSync\s*\(\s*["']rsa["']/i,
+      severity: "MEDIUM",
+      score: 50,
+      threat: "RSA-2048 is not considered broken by current classical attacks, but it is not post-quantum secure. Harvest-now-decrypt-later exposure depends on whether an attacker can collect protected traffic and whether confidentiality must persist.",
+      replacement: "ML-KEM (FIPS 203) for key establishment; ML-DSA (FIPS 204) or SLH-DSA (FIPS 205) for signatures.",
+      mitigation: "Inventory use by purpose. Do not replace RSA signatures with ML-KEM; design a protocol-appropriate migration and consider hybrid key establishment."
+    },
+    {
       algorithm: "SHA-1",
-      severity: "CRITICAL",
-      threat: "Collision vulnerability and susceptibility to Grover's algorithm acceleration.",
-      lineMatch: "crypto.createHash('sha1')",
-      pqcReplacement: "SHA3-512",
-      mitigationSteps: "Replace SHA-1 with a collision-resistant function like SHA3-512.",
-      pqcReplacementCode: "crypto.createHash('sha3-512')"
-    });
-  }
-
-  if (code.includes("crypto.createHash('md5')")) {
-    vulnerabilities.push({
+      pattern: /createHash\s*\(\s*["']sha1["']\s*\)/i,
+      severity: "HIGH",
+      score: 75,
+      threat: "SHA-1 is collision-broken for security-sensitive uses. This finding is a classical cryptographic weakness, not evidence of a quantum attack.",
+      replacement: "Use a modern hash such as SHA-256 or SHA-3 where the protocol permits.",
+      mitigation: "Replace SHA-1 in signatures, certificates, and integrity-sensitive identifiers after checking protocol compatibility."
+    },
+    {
       algorithm: "MD5",
-      severity: "CRITICAL",
-      threat: "Total loss of collision resistance and cryptographic obsolescence.",
-      lineMatch: "crypto.createHash('md5')",
-      pqcReplacement: "SHA3-512",
-      mitigationSteps: "Immediately deprecate MD5 and utilize SHA3-512 for secondary integrity checks.",
-      pqcReplacementCode: "crypto.createHash('sha3-512')"
-    });
+      pattern: /createHash\s*\(\s*["']md5["']\s*\)/i,
+      severity: "HIGH",
+      score: 75,
+      threat: "MD5 is collision-broken for security-sensitive uses. This finding is a classical cryptographic weakness, not evidence of a quantum attack.",
+      replacement: "Use a modern hash such as SHA-256 or SHA-3 where the protocol permits.",
+      mitigation: "Remove MD5 from security-sensitive integrity and signature workflows; assess compatibility before changing non-security identifiers."
+    },
+    {
+      algorithm: "Diffie-Hellman / ECDH key establishment",
+      pattern: /createECDH\s*\(|createDiffieHellman\s*\(|diffieHellman\s*\(/i,
+      severity: "HIGH",
+      score: 75,
+      threat: "Classical DH/ECDH key establishment is not post-quantum secure against a sufficiently capable fault-tolerant quantum computer. The finding does not show that a live session was intercepted.",
+      replacement: "Evaluate ML-KEM (FIPS 203) or a protocol-approved hybrid key-establishment design.",
+      mitigation: "Map the exact protocol and peer support. ML-KEM is for key encapsulation, not digital signatures."
+    }
+  ];
+
+  const findings: any[] = [];
+  const lines = code.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    for (const rule of rules) {
+      if (!rule.pattern.test(line)) continue;
+      rule.pattern.lastIndex = 0;
+      findings.push({
+        algorithm: rule.algorithm,
+        severity: rule.severity,
+        threat: rule.threat,
+        lineMatch: line.trim().slice(0, 500),
+        lineNumber: index + 1,
+        pqcReplacement: rule.replacement,
+        mitigationSteps: rule.mitigation,
+        pqcReplacementCode: "Not generated: migration requires protocol-specific engineering review."
+      });
+      break;
+    }
   }
 
-  if (code.includes("STIA LINK BUDGET TACTICAL UTILITY") || code.includes("calculate_link_budget")) {
-    vulnerabilities.push({
-      algorithm: "Unencrypted IPoS SatCom Channel",
-      severity: "HIGH",
-      threat: "Uplink and downlink transmission parameters are calculated correctly, but transmitted in cleartext. Adversaries can sniff or inject false telemetry coordinates (OP_TELSTAR_MITM).",
-      lineMatch: 'print("--- STIA LINK BUDGET TACTICAL UTILITY ---")',
-      pqcReplacement: "ML-KEM-1024 Quantum Tunneling",
-      mitigationSteps: "Incorporate quantum-safe encapsulation tunnels (ML-KEM-1024) and digitally sign VSAT MODBUS control commands.",
-      pqcReplacementCode: 'print("--- STIA LINK BUDGET TACTICAL UTILITY ---")\n    # SECURED VIA ML-KEM-1024 LATTICE HYBRID TUNNEL'
-    });
-  }
-
-  if (vulnerabilities.length === 0) {
-    vulnerabilities.push({
-      algorithm: "Legacy Cryptography Channel",
-      severity: "HIGH",
-      threat: "Static session configurations lack quantum-resistant signing or encapsulation frameworks.",
-      lineMatch: code.split('\n')[0] || "class ClassicCryptoScheme {",
-      pqcReplacement: "ML-KEM / ML-DSA",
-      mitigationSteps: "Inject post-quantum encapsulation layers to shield private key payloads from harvesting attacks.",
-      pqcReplacementCode: "/* Aegis Quantum-Safe Layer Added */\n" + (code.split('\n')[0] || "")
-    });
-  }
+  const overallRiskScore = findings.reduce((score, finding) => {
+    const rule = rules.find((item) => item.algorithm === finding.algorithm);
+    return Math.max(score, rule?.score || 0);
+  }, 0);
 
   return {
-    isVulnerable: true,
-    overallRiskScore: 88,
-    remediationSummary: "Aegis local deterministic engine active. Dynamic quantum audit completed successfully. Vulnerabilities matching detected code segments have been isolated.",
-    vulnerabilities
+    analysisType: "HEURISTIC_STATIC_SCAN",
+    isVulnerable: findings.length > 0,
+    overallRiskScore,
+    remediationSummary: findings.length
+      ? "Heuristic matches were found. Review each exact source line and its cryptographic role; this scan does not prove exploitability or provide a complete software composition analysis."
+      : "No supported heuristic pattern matched. This is not a clean bill of health and does not establish that the code is cryptographically safe.",
+    vulnerabilities: findings,
+    limitations: [
+      "Substring and line-pattern scanning only; no AST or data-flow analysis.",
+      "May miss aliases, wrappers, indirect calls, configuration-driven algorithms, and dependency implementations.",
+      "Does not verify runtime reachability, protocol context, or FIPS validation.",
+      "Does not generate safe drop-in replacement code."
+    ]
   };
 }
 
 app.post("/api/audit-code", async (req, res) => {
-  const { code } = req.body;
+  const { code } = req.body || {};
 
-  if (!code || code.trim().length === 0) {
+  if (typeof code !== "string" || code.trim().length === 0) {
     return res.status(400).json({ error: "Code content is required." });
+  }
+  if (code.length > 200000) {
+    return res.status(413).json({ error: "Code sample exceeds the 200,000 character limit." });
   }
 
   if (!process.env.GEMINI_API_KEY) {

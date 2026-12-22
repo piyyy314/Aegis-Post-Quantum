@@ -134,6 +134,8 @@ export interface HoneypotStatus {
   totalCredentialsHarvested: number;
   totalMaliciousCommands: number;
   bannedIpsCount: number;
+  applicationBlockLedgerCount?: number;
+  hostFirewallEnforced?: boolean;
   autoBlockEnabled: boolean;
 }
 

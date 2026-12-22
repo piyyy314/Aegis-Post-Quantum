@@ -100,7 +100,7 @@ export class AegisQSVM {
    * subject to 0 <= alpha_i <= C and sum_i alpha_i y_i = 0
    */
   train(dataset: QuantumDatasetSample[], epochs: number = 30): {
-    accuracy: number; supportVectorCount: number; quantumKernelRank: number;
+    accuracy: number; supportVectorCount: number; quantumKernelRank: number; meanEntanglementEntropy: number; gradientNorm: number;
   } {
     this.validateDataset(dataset);
     if (!Number.isInteger(epochs) || epochs < 1 || epochs > 10000) throw new Error("Training epochs must be an integer from 1 to 10000.");
@@ -110,6 +110,7 @@ export class AegisQSVM {
     const y = this.trainSamples.map(sample => sample.label === 1 ? 1 : -1);
     this.alpha = new Array(n).fill(0);
     const learningRate = 0.05;
+    let gradientNorm = 0;
     // Project each gradient step onto the box constraints and equality hyperplane.
     for (let epoch = 0; epoch < epochs; epoch++) {
       const candidate = new Array(n);
@@ -118,7 +119,9 @@ export class AegisQSVM {
         for (let j = 0; j < n; j++) margin += this.alpha[j] * y[j] * this.gramMatrix[i][j];
         candidate[i] = this.alpha[i] + learningRate * (1 - y[i] * margin);
       }
-      this.alpha = this.projectDualVariables(candidate, y);
+      const projected = this.projectDualVariables(candidate, y);
+      gradientNorm = Math.sqrt(projected.reduce((sum, value, index) => sum + Math.pow(value - this.alpha[index], 2), 0));
+      this.alpha = projected;
     }
     let biasSum = 0;
     let freeSupportCount = 0;
@@ -136,7 +139,8 @@ export class AegisQSVM {
       const predicted = this.decisionFunction(this.trainSamples[i].features) >= 0 ? 1 : 0;
       if (predicted === this.trainSamples[i].label) correct++;
     }
-    return { accuracy: correct / n * 100, supportVectorCount: this.alpha.filter(value => value > 1e-6).length, quantumKernelRank: this.estimateMatrixRank(this.gramMatrix) };
+    const meanEntanglementEntropy = this.trainSamples.reduce((sum, sample) => sum + this.buildFeatureMapCircuit(sample.features).execute().getEntanglementEntropy(0), 0) / n;
+    return { accuracy: correct / n * 100, supportVectorCount: this.alpha.filter(value => value > 1e-6).length, quantumKernelRank: this.estimateMatrixRank(this.gramMatrix), meanEntanglementEntropy, gradientNorm };
   }
 
   private projectDualVariables(candidate: number[], labels: number[]): number[] {

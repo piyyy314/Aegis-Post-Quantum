@@ -226,3 +226,10 @@ test("IPv6 firewall records select ip6tables without claiming enforcement", asyn
     else process.env.AEGIS_ENABLE_HOST_FIREWALL = previous;
   }
 });
+test("model initialization is deterministic for reproducible simulator runs", () => {
+  assert.deepEqual(new AegisVQC({ numQubits: 2, layers: 1 }).parameters, new AegisVQC({ numQubits: 2, layers: 1 }).parameters);
+  assert.deepEqual(new AegisQGAN(2, 1).genParams, new AegisQGAN(2, 1).genParams);
+  assert.deepEqual(new AegisQGAN(2, 1).discWeights, new AegisQGAN(2, 1).discWeights);
+  assert.deepEqual(new AegisVQE(2, 1).parameters, new AegisVQE(2, 1).parameters);
+  assert.deepEqual(new AegisQRC(2, 1).processSample([0.1, 0.2]).stateVector, new AegisQRC(2, 1).processSample([0.1, 0.2]).stateVector);
+});

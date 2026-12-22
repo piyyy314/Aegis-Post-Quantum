@@ -439,12 +439,7 @@ app.post("/api/audit-code", async (req, res) => {
   }
 
   try {
-    const prompt = `Review the source for cryptographic risks and clearly distinguish classical weaknesses from quantum-related exposure. Shor's algorithm is relevant to RSA and discrete-log key establishment/signatures; Grover's algorithm affects brute-force search and symmetric security margins, not SHA-1/MD5 collision attacks. Do not label SHA-1 or MD5 as quantum-vulnerable; describe their classical collision weaknesses. Do not classify an RSA key size unless the source explicitly establishes it. For every finding, cite an exact source substring and explain uncertainty. Do not invent a drop-in replacement: ML-KEM is for key establishment, while ML-DSA/SLH-DSA are signatures.\n\nCode Content:\n\`\`\`\n${code}\n\`\`\`\`;
-
-Code Content:
-\`\`\`
-${code}
-\`\`\``;
+    const prompt = `Review the source for cryptographic risks and clearly distinguish classical weaknesses from quantum-related exposure. Shor's algorithm is relevant to RSA and discrete-log key establishment/signatures; Grover's algorithm affects brute-force search and symmetric security margins, not SHA-1/MD5 collision attacks. Do not label SHA-1 or MD5 as quantum-vulnerable; describe their classical collision weaknesses. Do not classify an RSA key size unless the source explicitly establishes it. For every finding, cite an exact source substring and explain uncertainty. Do not invent a drop-in replacement: ML-KEM is for key establishment, while ML-DSA/SLH-DSA are signatures.\n\nCode Content:\n\`\`\`\n${code}\n\`\`\``;
 
     const response = await getAiClient().models.generateContent({
       model: "gemini-3.8-flash",

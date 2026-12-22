@@ -399,22 +399,17 @@ function runOfflineComplianceAudit(code: string) {
     });
   }
 
-  if (vulnerabilities.length === 0) {
-    vulnerabilities.push({
-      algorithm: "Legacy Cryptography Channel",
-      severity: "HIGH",
-      threat: "Static session configurations lack quantum-resistant signing or encapsulation frameworks.",
-      lineMatch: code.split('\n')[0] || "class ClassicCryptoScheme {",
-      pqcReplacement: "ML-KEM / ML-DSA",
-      mitigationSteps: "Inject post-quantum encapsulation layers to shield private key payloads from harvesting attacks.",
-      pqcReplacementCode: "/* Aegis Quantum-Safe Layer Added */\n" + (code.split('\n')[0] || "")
-    });
-  }
 
+
+  const hasFindings = vulnerabilities.length > 0;
   return {
-    isVulnerable: true,
-    overallRiskScore: 88,
-    remediationSummary: "Aegis local deterministic engine active. Dynamic quantum audit completed successfully. Vulnerabilities matching detected code segments have been isolated.",
+    auditMethod: "LIMITED_HEURISTIC_SIGNATURE_SCAN",
+    auditStatus: hasFindings ? "FINDINGS_DETECTED" : "INCONCLUSIVE_NO_SIGNATURE_MATCH",
+    isVulnerable: hasFindings,
+    overallRiskScore: hasFindings ? 88 : null,
+    remediationSummary: hasFindings
+      ? "Heuristic signatures matched one or more patterns. Findings require manual validation; this is not a complete SCA or cryptographic audit."
+      : "No configured signatures matched. This is not evidence that the source is secure; semantic analysis, dependency analysis, and independent review were not performed.",
     vulnerabilities
   };
 }

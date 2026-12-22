@@ -9,6 +9,7 @@ import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
 import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
 import { AegisVQC } from "../src/quantum-ai/models/AegisVQC";
 import { AegisQRC } from "../src/quantum-ai/models/AegisQRC";
+import { AegisQGAN } from "../src/quantum-ai/models/AegisQGAN";
 import { evaluateBpfFilter, isIpWhitelisted, WhitelistedIpEntry } from "../src/components/PacketFilterPanel";
 import { tokenMatches, isLoopbackAddress, parseAllowedOrigins } from "../server/security";
 
@@ -139,6 +140,7 @@ test("VQE training metrics do not invent classification accuracy", () => {
 
 test("QSVM enforces the dual equality constraint with SMO pair updates", () => {
   const model = new AegisQSVM(1, 1);
+  assert.throws(() => model.predict([0.5]), /must be trained/i);
   const dataset = [
     { id: "a", features: [0], label: 0, category: "test", description: "negative" },
     { id: "b", features: [1], label: 1, category: "test", description: "positive" }
@@ -303,4 +305,15 @@ test("QuantumCircuit rejects invalid qubit counts and out-of-range instructions"
   const controlled = new QuantumCircuit(1);
   (controlled as any).instructions.push({ id: "self-cnot", type: "CNOT", controls: [0], targets: [0] });
   assert.throws(() => controlled.execute(), /distinct control and target/i);
+});
+
+test("QGAN is a validated simulator prototype and does not fabricate accuracy", () => {
+  const model = new AegisQGAN(1, 1);
+  const circuit = model.buildGeneratorCircuit();
+  assert.equal(circuit.instructions.filter((instruction) => instruction.type === "CNOT").length, 0);
+  assert.throws(() => model.trainEpoch([], 1), /non-empty finite input vectors/i);
+  const metric = model.trainEpoch([[0.1], [0.8]], 1);
+  assert.equal(metric.status, "SIMULATION");
+  assert.equal("accuracy" in metric, false);
+  assert.equal("gradientNorm" in metric, false);
 });

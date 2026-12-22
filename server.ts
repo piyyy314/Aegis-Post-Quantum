@@ -636,43 +636,43 @@ app.get("/api/quantum-ai/models", (req, res) => {
       {
         id: "vqc",
         name: "AegisVQC",
-        type: "Variational Quantum Neural Network",
+        type: "Classical statevector VQC simulation",
         featureMap: "Angle & Phase Embedding",
         gradientMethod: "Exact Parameter-Shift Rule",
         hilbertDimension: "2^N complex amplitudes",
-        cyberUseCase: "Zero-Day Exploit & Key Decapsulation Anomaly Detection"
+        cyberUseCase: "Research prototype only; no validated threat-detection capability"
       },
       {
         id: "qsvm",
         name: "AegisQSVM",
-        type: "Quantum Support Vector Machine",
+        type: "Classical fidelity-kernel SVM simulation",
         featureMap: "Second-Order Pauli ZZ-Feature Map",
         kernel: "Quantum State Fidelity Overlap |<0| U_dagger U |0>|^2",
-        cyberUseCase: "Non-Linear High-Entropy Session Boundary Classification"
+        cyberUseCase: "Experimental classification on caller-supplied datasets; no production detection validation"
       },
       {
         id: "qrc",
         name: "AegisQRC",
-        type: "Quantum Reservoir Computing",
+        type: "Classical reservoir statevector simulation",
         dynamics: "Disordered Transverse-Field Ising Spin Glass Network",
         readout: "Tikhonov Ridge Regression Closed-Form Solver",
-        cyberUseCase: "Hardware Side-Channel Power Trace & Timing Forecasting"
+        cyberUseCase: "Synthetic feature experiments only; no hardware side-channel validation"
       },
       {
         id: "qgan",
         name: "AegisQGAN",
-        type: "Quantum Generative Adversarial Network",
+        type: "Classical statevector GAN prototype",
         generator: "Parameterized Ansatz Latent Superposition",
         discriminator: "Classical-Quantum Hybrid Evasion Evaluator",
-        cyberUseCase: "Post-Quantum Cryptography (ML-KEM / ML-DSA) Adversarial Stress-Testing"
+        cyberUseCase: "Synthetic vector generation only; not PQC implementation testing"
       },
       {
         id: "vqe",
         name: "AegisVQE",
-        type: "Variational Quantum Eigensolver for Lattice Cryptanalysis",
-        hamiltonian: "Lattice Shortest Vector Problem (SVP) Ising Spin Model",
+        type: "Binary subset variational simulator (not general SVP)",
+        hamiltonian: "Bounded binary non-zero subset objective; not integer-coefficient SVP",
         ansatz: "Hardware-Efficient Rotation & Entanglement Circuit",
-        cyberUseCase: "Post-Quantum Cryptographic Modulus & Lattice Hardness Margin Audit"
+        cyberUseCase: "Educational objective demonstration; no cryptanalytic capability established"
       }
     ]
   });

@@ -749,6 +749,7 @@ No transport-fragmentation experiment is connected. Protocol behavior depends on
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5 text-[11px]">
+              {activeItems.length === 0 && <tr><td colSpan={10} className="p-6 text-center text-slate-400">No verified benchmark records. Numeric performance values are withheld.</td></tr>}
               {activeItems.map(item => (
                 <tr key={item.id} className="hover:bg-white/[0.02] transition-colors">
                   <td className="p-3">

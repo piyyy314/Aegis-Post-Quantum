@@ -47,6 +47,9 @@ export class QuantumCircuit {
   parameters: Map<string, number> = new Map();
 
   constructor(numQubits: number) {
+    if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 14) {
+      throw new Error("QuantumCircuit supports 1 to 14 qubits in the statevector simulator.");
+    }
     this.numQubits = numQubits;
   }
 
@@ -226,6 +229,22 @@ export class QuantumCircuit {
     const state = initialState ? initialState.clone() : QuantumState.groundState(this.numQubits);
 
     for (const inst of this.instructions) {
+      if (!Array.isArray(inst.targets) || inst.targets.length === 0 ||
+          inst.targets.some((qubit) => !Number.isInteger(qubit) || qubit < 0 || qubit >= this.numQubits)) {
+        throw new Error(`Invalid target qubit in instruction ${inst.id}.`);
+      }
+      if (inst.controls && inst.controls.some((qubit) =>
+        !Number.isInteger(qubit) || qubit < 0 || qubit >= this.numQubits)) {
+        throw new Error(`Invalid control qubit in instruction ${inst.id}.`);
+      }
+      if (["CNOT", "CZ", "CRy"].includes(inst.type) &&
+          (!inst.controls || inst.controls.length !== 1 || inst.targets.length !== 1 || inst.controls[0] === inst.targets[0])) {
+        throw new Error(`Controlled gate ${inst.id} requires one distinct control and target.`);
+      }
+      if (inst.type === "SWAP" && (inst.targets.length !== 2 || inst.targets[0] === inst.targets[1])) {
+        throw new Error("SWAP requires two distinct target qubits.");
+      }
+
       // Resolve parameter if dynamic
       let val = inst.paramValue ?? 0;
       if (inst.paramName && this.parameters.has(inst.paramName)) {

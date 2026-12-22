@@ -31,3 +31,12 @@ export function parseAllowedOrigins(value: string): Set<string> {
   }
   return origins;
 }
+
+export function isApiRequestAuthorized(
+  candidate: string,
+  expectedToken: string,
+  allowUnauthenticatedLoopback: boolean
+): boolean {
+  if (allowUnauthenticatedLoopback) return true;
+  return tokenMatches(candidate, expectedToken);
+}

@@ -345,7 +345,7 @@ function runOfflineComplianceAudit(code: string) {
     },
     {
       algorithm: "RSA-2048 key material",
-      pattern: /\bmodulusLength\s*:\s*2048\b|generateKeyPairSync\s*\(\s*["']rsa["']/i,
+      pattern: /\bmodulusLength\s*:\s*2048\b/i,
       severity: "MEDIUM",
       score: 50,
       threat: "RSA-2048 is not considered broken by current classical attacks, but it is not post-quantum secure. Harvest-now-decrypt-later exposure depends on whether an attacker can collect protected traffic and whether confidentiality must persist.",
@@ -439,7 +439,7 @@ app.post("/api/audit-code", async (req, res) => {
   }
 
   try {
-    const prompt = `Perform a rigorous Post-Quantum Cryptographic (PQC) Compliance Audit on the following source code. Search for quantum-vulnerable algorithms (such as RSA, SHA-1, MD5, ECC, Diffie-Hellman) that are susceptible to Shor's or Grover's algorithm. For each issue found, specify the exact line Match (substring) and provide a corresponding PQC-compliant replace string (the replacement code) that can directly cure that issue when substituted.
+    const prompt = `Review the source for cryptographic risks and clearly distinguish classical weaknesses from quantum-related exposure. Shor's algorithm is relevant to RSA and discrete-log key establishment/signatures; Grover's algorithm affects brute-force search and symmetric security margins, not SHA-1/MD5 collision attacks. Do not label SHA-1 or MD5 as quantum-vulnerable; describe their classical collision weaknesses. Do not classify an RSA key size unless the source explicitly establishes it. For every finding, cite an exact source substring and explain uncertainty. Do not invent a drop-in replacement: ML-KEM is for key establishment, while ML-DSA/SLH-DSA are signatures.\n\nCode Content:\n\`\`\`\n${code}\n\`\`\`\`;
 
 Code Content:
 \`\`\`

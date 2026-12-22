@@ -676,12 +676,12 @@ export function HoneypotFirewall() {
                       )}
                     </div>
 
-                    {/* Harvested credentials if any */}
+                    {/* Unverified credential-like strings observed */}
                     {log.credentials && (
                       <div className="bg-amber-950/20 border border-amber-500/20 rounded p-2 text-[10.5px] flex items-center gap-3">
                         <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                         <span>
-                          Harvested Credentials: Username:{" "}
+                          Credential strings observed (unverified): Username:{" "}
                           <b className="text-white bg-black/40 px-1.5 py-0.5 rounded text-amber-300">
                             {log.credentials.username || "N/A"}
                           </b>{" "}

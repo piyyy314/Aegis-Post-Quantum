@@ -4,6 +4,7 @@ import { FirewallManager, HoneypotEngine, isValidIp } from "../server/honeypot";
 import { Complex } from "../src/quantum-ai/core/Complex";
 import { QuantumState } from "../src/quantum-ai/core/QuantumState";
 import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
+import { CircuitExporter } from "../src/quantum-ai/exporters/circuitExporter";
 import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
 import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
 import { evaluateBpfFilter, isIpWhitelisted, WhitelistedIpEntry } from "../src/components/PacketFilterPanel";
@@ -204,4 +205,19 @@ test("BPF-like filter evaluator rejects unsupported syntax and honors boolean pr
   assert.equal(evaluateBpfFilter(packet, "(tcp and dst port 2222)"), false);
   assert.equal(evaluateBpfFilter(packet, "dst port 99999"), false);
   assert.equal(evaluateBpfFilter(packet, "src net 10.0.0.0/8"), false);
+});
+
+test("circuit exporters preserve S, T, SWAP, and controlled-RY gates", () => {
+  const circuit = new QuantumCircuit(2).s(0).t(1).swap(0, 1).cry(0, 1, 0.25);
+  const qiskit = CircuitExporter.toQiskit(circuit, "safe circuit name");
+  const pennylane = CircuitExporter.toPennyLane(circuit, "9 unsafe model-name");
+  assert.match(qiskit, /qc\.s\(0\)/);
+  assert.match(qiskit, /qc\.t\(1\)/);
+  assert.match(qiskit, /qc\.swap\(0, 1\)/);
+  assert.match(qiskit, /qc\.cry\(/);
+  assert.match(pennylane, /qml\.S\(/);
+  assert.match(pennylane, /qml\.T\(/);
+  assert.match(pennylane, /qml\.SWAP\(/);
+  assert.match(pennylane, /qml\.CRY\(/);
+  assert.match(qiskit, /not a physical QPU/i);
 });

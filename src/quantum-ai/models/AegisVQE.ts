@@ -35,7 +35,7 @@ export class AegisVQE {
 
     // Total parameters: 2 * numQubits * layers
     const totalParams = 2 * numQubits * layers;
-    this.parameters = Array.from({ length: totalParams }, () => (Math.random() - 0.5) * Math.PI);
+    this.parameters = Array.from({ length: totalParams }, (_, index) => Math.sin((index + 1) * 0.41421356237) * Math.PI / 2);
 
     this.h_coeffs = new Array(numQubits).fill(0);
     this.J_couplings = Array.from({ length: numQubits }, () => new Array(numQubits).fill(0));

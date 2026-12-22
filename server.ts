@@ -140,7 +140,8 @@ io.on("connection", (socket) => {
 
   // Broadcast current state to newly connected client
   socket.emit("status_update", {
-    rpcUrl: RPC_URL,
+    rpcConfigured: Boolean(RPC_URL),
+    provenance: isRealRPC ? "LIVE_SOURCE" : "UNAVAILABLE",
     isRealRPC: isRealRPC,
     uptime: process.uptime()
   });
@@ -518,21 +519,22 @@ app.get("/api/report/cover-assets", (_req, res) => {
 
 // Incident Report - AI Executive Summary Enhancement
 app.post("/api/report/enhance-summary", async (req, res) => {
-  const { riskScore, vulnerabilities, targetSystem } = req.body;
-  const isCriticalRisk = (riskScore || 0) >= 70;
-  const fallbackSummary = `EXECUTIVE APPRAISAL: A targeted post-quantum cryptographic risk analysis on "${targetSystem || "Target Infrastructure"}" revealed a threat rating of ${riskScore || 85}%. ${isCriticalRisk ? "CRITICAL ACTION MANDATED: Cryptographic assets are vulnerable to Harvest-Now-Decrypt-Later (HNDL) quantum cryptanalysis. Shor's factorization will break asymmetric session keys." : "Moderate exposure detected; transition to hybrid key encapsulation (FIPS 203) recommended."} Immediate migration to NIST standardized post-quantum schemes (ML-KEM, ML-DSA) is ordered per NIST SP 800-224 directives.`;
+  const body = req.body || {};
+  const suppliedRisk = body.riskScore;
+  const riskScore = Number.isFinite(suppliedRisk) ? Math.max(0, Math.min(100, Math.round(suppliedRisk))) : null;
+  const targetSystem = typeof body.targetSystem === "string" ? body.targetSystem.slice(0, 160) : "Unspecified system";
+  const vulnerabilities = Array.isArray(body.vulnerabilities) ? body.vulnerabilities.slice(0, 100) : [];
+  const fallbackSummary = `Summary generation unavailable. Supplied risk score: ${riskScore === null ? "not provided" : riskScore + "/100"}. Supplied findings: ${vulnerabilities.length}. This endpoint does not independently validate findings; no compromise or active quantum attack is asserted.`;
 
-  if (!process.env.GEMINI_API_KEY) {
-    return res.json({ summary: fallbackSummary });
+  if (!process.env.GEMINI_API_KEY || vulnerabilities.length === 0) {
+    return res.json({ summary: fallbackSummary, provenance: "UNVERIFIED_INPUT", generated: false });
   }
 
   try {
-    const prompt = `You are the Chief Cryptographic Security Officer at Aegis Defense Systems.
-Write an authoritative, high-impact 3-4 sentence Executive Summary narrative for an official Incident Report Dossier.
-System: "${targetSystem || "Production Gateway"}"
-Risk Score: ${riskScore}/100
-Vulnerabilities: ${JSON.stringify(vulnerabilities || [])}
-Emphasize NIST SP 800-224 compliance, Shor's algorithm threat, Harvest-Now-Decrypt-Later (HNDL) risk, and mandatory transition to FIPS 203 ML-KEM and FIPS 204 ML-DSA.`;
+    const prompt = `Write a cautious executive summary using only the supplied, unverified findings. Do not infer a breach, active attack, exploitability, or quantum capability. Distinguish key establishment (ML-KEM, FIPS 203) from digital signatures (ML-DSA, FIPS 204; SLH-DSA, FIPS 205). State uncertainty and recommend validation.
+System: "${targetSystem}"
+Risk Score supplied by caller: ${riskScore === null ? "not provided" : riskScore + "/100"}
+Unverified findings: ${JSON.stringify(vulnerabilities)}`;
 
     const aiCall = getAiClient().models.generateContent({
       model: "gemini-3.8-flash",
@@ -552,7 +554,7 @@ Emphasize NIST SP 800-224 compliance, Shor's algorithm threat, Harvest-Now-Decry
 
     const aiResponse = await Promise.race([aiCall, timeoutPromise]);
     const summaryText = aiResponse.text?.trim() || fallbackSummary;
-    res.json({ summary: summaryText });
+    res.json({ summary: summaryText, provenance: "AI_SUMMARY_FROM_UNVERIFIED_INPUT", generated: true });
   } catch (error: any) {
     console.warn("AI summary generation error, falling back to deterministic summary:", error.message);
     res.json({ summary: fallbackSummary });

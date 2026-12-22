@@ -298,13 +298,19 @@ export class QuantumCircuit {
     let cnotCount = 0;
 
     for (const inst of this.instructions) {
-      if (inst.type === "CNOT" || inst.type === "CZ" || inst.type === "CRy" || inst.type === "SWAP") {
+      if (inst.type === "CNOT" || inst.type === "CZ" || inst.type === "CRy") {
         cnotCount++;
-        const c = inst.controls![0];
-        const t = inst.targets[0];
-        const step = Math.max(qubitTime[c], qubitTime[t]) + 1;
-        qubitTime[c] = step;
-        qubitTime[t] = step;
+        const control = inst.controls![0];
+        const target = inst.targets[0];
+        const step = Math.max(qubitTime[control], qubitTime[target]) + 1;
+        qubitTime[control] = step;
+        qubitTime[target] = step;
+      } else if (inst.type === "SWAP") {
+        const first = inst.targets[0];
+        const second = inst.targets[1];
+        const step = Math.max(qubitTime[first], qubitTime[second]) + 1;
+        qubitTime[first] = step;
+        qubitTime[second] = step;
       } else {
         const t = inst.targets[0];
         qubitTime[t] = qubitTime[t] + 1;

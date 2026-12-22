@@ -325,3 +325,10 @@ test("HTTP and Socket.IO auth policy allows only explicit loopback bypass or val
   assert.equal(isApiRequestAuthorized("wrong", secret, false), false);
   assert.equal(isApiRequestAuthorized(secret, secret, false), true);
 });
+
+test("API authorization bypass is limited to explicit loopback-only mode", () => {
+  assert.equal(isApiRequestAuthorized("", "", true), true);
+  assert.equal(isApiRequestAuthorized("", "", false), false);
+  assert.equal(isApiRequestAuthorized("x".repeat(32), "x".repeat(32), false), true);
+  assert.equal(isApiRequestAuthorized("x".repeat(32), "y".repeat(32), false), false);
+});

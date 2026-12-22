@@ -1,7 +1,6 @@
 /**
  * Quantum AI Models Comparative Benchmark Matrix
- * Compares all 5 custom quantum architectures side-by-side across
- * accuracy, circuit depth, quantum kernel rank, and cryptanalysis defense effectiveness.
+ * Shows model metadata and only verified measurements; unmeasured values remain explicit.
  */
 
 import React from "react";
@@ -44,7 +43,7 @@ export const QuantumBenchmarkMatrix: React.FC<QuantumBenchmarkMatrixProps> = ({
           <thead>
             <tr className="border-b border-white/10 bg-[#070b1a] text-slate-400 text-[10px] uppercase">
               <th className="p-3">Model Architecture</th>
-              <th className="p-3">Classification Accuracy</th>
+              <th className="p-3">Model-specific Metric</th>
               <th className="p-3">Circuit Depth</th>
               <th className="p-3">Parameters</th>
               <th className="p-3">Mean Entropy</th>

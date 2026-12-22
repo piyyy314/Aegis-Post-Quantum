@@ -1,22 +1,19 @@
 import net from "net";
-import { exec } from "child_process";
+import { execFile } from "child_process";
 import { Server as SocketIOServer } from "socket.io";
 import { Request, Response, NextFunction } from "express";
 
 export function isValidIp(ip: string): boolean {
   if (!ip || typeof ip !== "string") return false;
   const clean = ip.replace(/^::ffff:/, "").trim();
-  const ipv4Regex = /^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-  const ipv6Regex = /^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$|^::$|^::1$|^[0-9a-fA-F]{1,4}(::?([0-9a-fA-F]{1,4})){1,7}$/;
-  return ipv4Regex.test(clean) || ipv6Regex.test(clean);
+  return net.isIP(clean) !== 0;
 }
 
 export function sanitizeIp(ip: string): string {
-  if (!ip || typeof ip !== "string") return "198.51.100.22";
+  if (!ip || typeof ip !== "string") throw new Error("A valid IPv4 or IPv6 address is required.");
   const clean = ip.replace(/^::ffff:/, "").trim();
-  if (isValidIp(clean)) return clean;
-  // If invalid or containing illegal chars, fallback to deterministic safe IP
-  return "198.51.100.22";
+  if (!isValidIp(clean)) throw new Error("Invalid IP address; no firewall action was attempted.");
+  return clean;
 }
 
 export interface HoneypotLogEntry {
@@ -42,7 +39,7 @@ export interface FirewallRule {
   reason: string;
   firewallTool: "iptables" | "ufw" | "ip-route" | "kernel-socket";
   commandExecuted: string;
-  executionStatus: "EXECUTED" | "CONTAINER_ENFORCED" | "ACTIVE";
+  executionStatus: "EXECUTED" | "CONTAINER_ENFORCED" | "ACTIVE" | "NOT_ENFORCED";
   bannedAt: string;
   packetsDropped: number;
   active: boolean;
@@ -104,7 +101,7 @@ export class FirewallManager {
         reason: b.reason,
         firewallTool: b.tool,
         commandExecuted: b.command,
-        executionStatus: "CONTAINER_ENFORCED",
+        executionStatus: "NOT_ENFORCED",
         bannedAt: new Date(now - (idx + 1) * 15 * 60 * 1000).toLocaleTimeString(),
         packetsDropped: b.drops,
         active: true
@@ -116,11 +113,28 @@ export class FirewallManager {
     if (process.env.AEGIS_ENABLE_HOST_FIREWALL !== "true") {
       return { success: false, output: "Host firewall execution is disabled. Enable only in an isolated, explicitly authorized lab." };
     }
+
+    const parts = command.trim().split(/\s+/);
+    const [binary, ...args] = parts;
+    const ipArg = binary === "iptables" ? args[3]
+      : binary === "ufw" ? (args[0] === "delete" ? args[3] : args[2])
+      : binary === "ip" ? args[3]
+      : undefined;
+    const allowed =
+      (binary === "iptables" && args.length === 6 && (args[0] === "-I" || args[0] === "-D") && args[1] === "INPUT" && args[2] === "-s" && args[4] === "-j" && args[5] === "DROP") ||
+      (binary === "ufw" && args.length === 3 && args[0] === "deny" && args[1] === "from") ||
+      (binary === "ufw" && args.length === 4 && args[0] === "delete" && args[1] === "deny" && args[2] === "from") ||
+      (binary === "ip" && args.length === 4 && args[0] === "route" && (args[1] === "add" || args[1] === "del") && args[2] === "blackhole");
+
+    if (!allowed || !ipArg || !isValidIp(ipArg)) {
+      return { success: false, output: "Rejected: command is not in the firewall allowlist or contains an invalid IP address." };
+    }
+
     return new Promise((resolve) => {
-      exec(command, { timeout: 3000 }, (error, stdout, stderr) => {
+      execFile(binary, args, { timeout: 3000, windowsHide: true }, (error, stdout, stderr) => {
         if (error) {
           const out = (stderr || error.message || "").trim();
-          resolve({ success: false, output: out || "Executed in virtual network layer" });
+          resolve({ success: false, output: out || "Firewall command failed." });
         } else {
           resolve({ success: true, output: (stdout || "OK").trim() });
         }
@@ -170,14 +184,14 @@ export class FirewallManager {
       reason,
       firewallTool: preferredTool,
       commandExecuted: command,
-      executionStatus: execResult.success ? "EXECUTED" : "CONTAINER_ENFORCED",
+      executionStatus: execResult.success ? "EXECUTED" : "NOT_ENFORCED",
       bannedAt: new Date().toLocaleTimeString(),
       packetsDropped: 1,
       active: true
     };
 
     this.rules.set(cleanIp, rule);
-    console.log(`[+] FIREWALL BAN ENFORCED: ${cleanIp} via [${command}] (Status: ${rule.executionStatus})`);
+    console.log(`[+] FIREWALL RULE RECORDED: ${cleanIp} (Status: ${rule.executionStatus})`);
 
     this.broadcastRule(rule);
     return rule;

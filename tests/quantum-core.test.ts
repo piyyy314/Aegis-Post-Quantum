@@ -4,6 +4,8 @@ import { Complex } from "../src/quantum-ai/core/Complex";
 import { QuantumState } from "../src/quantum-ai/core/QuantumState";
 import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
 import { isValidIp, sanitizeIp, FirewallManager } from "../server/honeypot";
+import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
+import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
 
 test("Bloch Y coordinate is positive for |+i>", () => {
   const a = 1 / Math.sqrt(2);

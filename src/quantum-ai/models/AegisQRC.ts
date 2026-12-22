@@ -89,15 +89,18 @@ export class AegisQRC {
     accuracy: number;
     trainingTimeMs: number;
     featureDimension: number;
+    meanEntanglementEntropy: number;
   } {
     this.validateDataset(dataset);
     const t0 = performance.now();
     const S: number[][] = [];
     const Y: number[] = [];
+    let entropyTotal = 0;
 
     for (const sample of dataset) {
-      const { stateVector } = this.processSample(sample.features);
+      const { stateVector, quantumState } = this.processSample(sample.features);
       S.push(stateVector);
+      entropyTotal += quantumState.getEntanglementEntropy(0);
       Y.push(sample.label === 1 ? 1 : -1);
     }
 
@@ -148,6 +151,7 @@ export class AegisQRC {
       accuracy: (correct / n) * 100, // Resubstitution accuracy, not held-out validation.
       trainingTimeMs: Math.round((t1 - t0) * 100) / 100,
       featureDimension: d,
+      meanEntanglementEntropy: entropyTotal / n,
     };
   }
 

@@ -31,17 +31,20 @@ app.use("/api", (req, res, next) => {
   const key = req.socket.remoteAddress || "unknown";
   const current = apiRateWindows.get(key);
   if (!current || now - current.startedAt >= 60_000) {
+    if (apiRateWindows.size >= 10_000) {
+      for (const [address, window] of apiRateWindows) {
+        if (now - window.startedAt >= 60_000) apiRateWindows.delete(address);
+      }
+    }
+    if (apiRateWindows.size >= 10_000 && !current) {
+      return res.status(503).json({ error: "API rate limiter capacity reached; retry later." });
+    }
     apiRateWindows.set(key, { startedAt: now, count: 1 });
   } else if (current.count >= 120) {
     res.setHeader("Retry-After", "60");
     return res.status(429).json({ error: "API rate limit exceeded." });
   } else {
     current.count++;
-  }
-  if (apiRateWindows.size > 10_000) {
-    for (const [address, window] of apiRateWindows) {
-      if (now - window.startedAt >= 60_000) apiRateWindows.delete(address);
-    }
   }
   next();
 });

@@ -238,9 +238,9 @@ app.get("/api/firewall/rules", (req, res) => {
 // Block IP manually or dynamically via system firewall (iptables, ufw, ip-route)
 app.post("/api/firewall/block", async (req, res) => {
   const { ip, reason, tool } = req.body;
-  if (!ip) {
-    return res.status(400).json({ error: "IP address is required." });
-  }
+  if (typeof ip !== "string" || !ip.trim()) return res.status(400).json({ error: "A valid IP address is required." });
+  if (tool !== undefined && !["iptables", "ufw", "ip-route"].includes(tool)) return res.status(400).json({ error: "Unsupported firewall tool." });
+  if (reason !== undefined && (typeof reason !== "string" || reason.length > 256)) return res.status(400).json({ error: "Firewall reason must be at most 256 characters." });
 
   try {
     const rule = await firewall.blockIp(
@@ -248,38 +248,42 @@ app.post("/api/firewall/block", async (req, res) => {
       reason || "Manual Operator Firewall Enforcement",
       tool || "iptables"
     );
-    res.json({ success: true, rule });
+    const enforced = rule.executionStatus === "EXECUTED";
+    res.status(enforced ? 200 : 409).json({ success: enforced, ruleRecorded: true, executionStatus: rule.executionStatus, rule });
   } catch (error: any) {
-    res.status(500).json({ error: error.message || "Failed to block IP" });
+    res.status(400).json({ error: error.message || "Failed to block IP" });
   }
 });
 
 // Unban IP and remove firewall rule
 app.post("/api/firewall/unban", async (req, res) => {
   const { ip } = req.body;
-  if (!ip) {
-    return res.status(400).json({ error: "IP address is required." });
-  }
+  if (typeof ip !== "string" || !ip.trim()) return res.status(400).json({ error: "A valid IP address is required." });
 
   try {
     const success = await firewall.unbanIp(ip);
-    res.json({ success, ip });
+    res.status(success ? 200 : 409).json({ success, ip });
   } catch (error: any) {
-    res.status(500).json({ error: error.message || "Failed to unban IP" });
+    res.status(400).json({ error: error.message || "Failed to unban IP" });
   }
 });
 
 // Toggle auto-block on honeypot connection
 app.post("/api/firewall/toggle-autoblock", (req, res) => {
   const { enabled } = req.body;
-  firewall.setAutoBlock(!!enabled);
+  if (typeof enabled !== "boolean") return res.status(400).json({ error: "enabled must be a boolean." });
+  firewall.setAutoBlock(enabled);
   res.json({ success: true, autoBlock: firewall.isAutoBlockEnabled() });
 });
 
 // Clear all active firewall rules
 app.post("/api/firewall/clear-all", async (_req, res) => {
-  const result = await firewall.clearAllRules();
-  res.status(result.failed ? 207 : 200).json({ success: result.failed === 0, ...result });
+  try {
+    const result = await firewall.clearAllRules();
+    res.status(result.failed ? 207 : 200).json({ success: result.failed === 0, ...result });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || "Firewall cleanup failed." });
+  }
 });
 
 // Simulate Honeypot Intrusion and Firewall Enforcement for interactive testing
@@ -295,7 +299,7 @@ app.post("/api/honeypot/simulate-attack", async (req, res) => {
     });
     res.json({ success: true, log, status: honeypot.getStatus() });
   } catch (error: any) {
-    res.status(500).json({ error: error.message || "Attack simulation failed" });
+    res.status(400).json({ error: error.message || "Attack simulation failed" });
   }
 });
 

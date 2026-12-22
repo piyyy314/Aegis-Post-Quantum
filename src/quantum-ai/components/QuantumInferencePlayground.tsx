@@ -1,7 +1,6 @@
 /**
- * Real-Time Quantum Inference & Threat Classification Playground
- * Allows operators to inject threat vectors, tweak telemetry feature sliders,
- * execute statevector / shot measurements, and inspect classification confidence.
+ * Synthetic cybersecurity model-output playground for classical statevector simulations.
+ * Outputs are experimental labels, not validated security detections or calibrated probabilities.
  */
 
 import React, { useState } from "react";
@@ -84,13 +83,13 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
         <div className="flex items-center gap-2">
           <Zap className="w-4 h-4 text-[#14f7ff]" />
           <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
-            Cyber Threat Inference & Classification Playground
+            Synthetic Cybersecurity Model Output — Simulator
           </h3>
         </div>
 
         {/* Scenario Selector */}
         <div className="flex items-center gap-1.5 font-mono text-[10px]">
-          <span className="text-slate-400">Threat Vector:</span>
+          <span className="text-slate-400">Synthetic Vector:</span>
           <select
             value={selectedScenarioIndex}
             onChange={e => handleSelectScenario(Number(e.target.value))}
@@ -216,11 +215,11 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
                   }`}
                 >
                   {inferenceResult.predictedClass === 1
-                    ? "CRITICAL QUANTUM THREAT DETECTED"
-                    : "BENIGN / NOMINAL CRYPTOGRAPHIC STATE"}
+                    ? "MODEL CLASS 1 — UNVALIDATED"
+                    : "MODEL CLASS 0 — UNVALIDATED"}
                 </span>
                 <p className="text-[11px] text-slate-400 font-sans">
-                  Quantum Model Expectation: <b>{inferenceResult.quantumExpectation}</b> (Confidence:{" "}
+                  Simulator expectation: <b>{inferenceResult.quantumExpectation}</b> (Uncalibrated score:{" "}
                   <b>{(inferenceResult.confidence * 100).toFixed(1)}%</b>)
                 </p>
               </div>
@@ -229,10 +228,10 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
             {/* Quantum Advantage Badge */}
             <div className="flex items-center gap-2 font-mono text-[10px]">
               <span className="bg-[#14f7ff]/10 border border-[#14f7ff]/30 text-[#14f7ff] px-2.5 py-1 rounded">
-                Hilbert Space Scale: <b>{inferenceResult.quantumAdvantageRatio}x</b>
+                {inferenceResult.quantumAdvantageRatio > 0 ? `Advantage estimate: ${inferenceResult.quantumAdvantageRatio}x` : "Quantum advantage: NOT MEASURED"}
               </span>
               <span className="bg-purple-950/60 border border-purple-800/40 text-purple-300 px-2.5 py-1 rounded">
-                QPU Execution: <b>{inferenceResult.inferenceTimeMs} ms</b>
+                Simulator runtime: <b>{inferenceResult.inferenceTimeMs} ms</b>
               </span>
             </div>
           </div>

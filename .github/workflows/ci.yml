@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, fix/security-hardening-baseline]
   workflow_dispatch:
 
 permissions:

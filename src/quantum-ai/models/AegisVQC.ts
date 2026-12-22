@@ -46,6 +46,22 @@ export class AegisVQC {
     this.topology = config.topology ?? "ring";
     this.noiseRate = config.noiseRate ?? 0.0;
 
+    if (!Number.isInteger(this.numQubits) || this.numQubits < 1 || this.numQubits > 14) {
+      throw new Error("AegisVQC supports 1 to 14 qubits in the statevector simulator.");
+    }
+    if (!Number.isInteger(this.layers) || this.layers < 1 || this.layers > 8) {
+      throw new Error("AegisVQC layers must be an integer from 1 to 8.");
+    }
+    if (!Number.isFinite(this.learningRate) || this.learningRate <= 0) {
+      throw new Error("Learning rate must be a finite positive number.");
+    }
+    if (!Number.isFinite(this.noiseRate) || this.noiseRate < 0 || this.noiseRate > 1) {
+      throw new Error("Noise rate must be in [0, 1].");
+    }
+    if (!["linear", "ring", "all-to-all"].includes(this.topology)) {
+      throw new Error("Unsupported entanglement topology.");
+    }
+
     const totalParams = this.layers * this.numQubits * 2 + this.numQubits;
     // Initialize parameters with standard random normal distribution scaled by pi
     this.parameters = Array.from({ length: totalParams }, () => (Math.random() - 0.5) * Math.PI);
@@ -57,6 +73,12 @@ export class AegisVQC {
    * Build the complete parameterized quantum circuit given input features and parameter array
    */
   buildCircuit(features: number[], params: number[] = this.parameters): QuantumCircuit {
+    if (!Array.isArray(features) || features.length === 0 || features.some((value) => !Number.isFinite(value))) {
+      throw new Error("VQC features must be a non-empty array of finite numbers.");
+    }
+    if (!Array.isArray(params) || params.length !== this.parameters.length || params.some((value) => !Number.isFinite(value))) {
+      throw new Error("VQC parameter vector has an invalid length or non-finite values.");
+    }
     const circuit = new QuantumCircuit(this.numQubits);
 
     // 1. Quantum State Preparation (Angle & Superposition Embedding)
@@ -82,8 +104,11 @@ export class AegisVQC {
           circuit.cnot(q, q + 1);
         }
       } else if (this.topology === "ring") {
-        for (let q = 0; q < this.numQubits; q++) {
-          circuit.cnot(q, (q + 1) % this.numQubits);
+        if (this.numQubits > 1) {
+          for (let q = 0; q < this.numQubits; q++) {
+            const target = (q + 1) % this.numQubits;
+            if (target !== q) circuit.cnot(q, target);
+          }
         }
       } else if (this.topology === "all-to-all") {
         for (let i = 0; i < this.numQubits; i++) {
@@ -131,6 +156,9 @@ export class AegisVQC {
    * d<H>/d theta_j = ( <H>(theta_j + pi/2) - <H>(theta_j - pi/2) ) / 2
    */
   computeGradients(sample: QuantumDatasetSample): number[] {
+    if (!sample || !Array.isArray(sample.features) || sample.features.length === 0 || sample.features.some((value) => !Number.isFinite(value)) || (sample.label !== 0 && sample.label !== 1)) {
+      throw new Error("VQC sample requires finite non-empty features and a binary label.");
+    }
     const shift = Math.PI / 2;
     const gradients = new Array(this.parameters.length);
     const yTarget = sample.label; // 0 or 1
@@ -168,6 +196,8 @@ export class AegisVQC {
    * Train one full epoch on the dataset using Quantum Adam optimization
    */
   trainEpoch(dataset: QuantumDatasetSample[], epochNum: number): TrainingEpochMetric {
+    if (!Array.isArray(dataset) || dataset.length === 0) throw new Error("VQC training requires at least one sample.");
+    dataset.forEach((sample) => this.computeGradients(sample));
     this.t++;
     let totalLoss = 0;
     let correctCount = 0;
@@ -211,6 +241,8 @@ export class AegisVQC {
       epoch: epochNum,
       loss: totalLoss / dataset.length,
       accuracy: (correctCount / dataset.length) * 100,
+      accuracyScope: "TRAINING_RESUBSTITUTION",
+      status: "SIMULATION",
       entanglementEntropy: totalEntropy / dataset.length,
       gradientNorm: Math.sqrt(gradNormSq),
     };
@@ -220,6 +252,7 @@ export class AegisVQC {
    * Run inference on unseen feature vector
    */
   predict(features: number[], shots: number = 0): QuantumInferenceResult {
+    if (!Number.isInteger(shots) || shots < 0 || shots > 1000000) throw new Error("Shots must be an integer from 0 to 1,000,000.");
     const t0 = performance.now();
     const { expectation, state, probability } = this.forward(features);
     const t1 = performance.now();
@@ -233,13 +266,14 @@ export class AegisVQC {
     return {
       predictedClass,
       confidence: Math.round(confidence * 1000) / 1000,
+      confidenceIsCalibrated: false,
+      resultKind: "SIMULATION_DIAGNOSTIC",
       quantumExpectation: Math.round(expectation * 1000) / 1000,
       probabilities: state.getProbabilities().slice(0, 16),
       entanglementEntropy: state.getEntanglementEntropy(0),
       purity: bloch.purity,
       shotsDistribution: shotsDist,
       inferenceTimeMs: Math.round((t1 - t0) * 100) / 100,
-      quantumAdvantageRatio: Math.pow(2, this.numQubits),
     };
   }
 }

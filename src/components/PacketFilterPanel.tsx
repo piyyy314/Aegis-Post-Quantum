@@ -137,15 +137,33 @@ export function evaluateBpfFilter(packet: {
     let term = rawTerm.trim();
     if (!term) return false;
     let negate = false;
-    if (/^(not\s+|!\s*)/.test(term)) {
+    if (/^(not\\s+|!\\s*)/.test(term)) {
       negate = true;
-      term = term.replace(/^(not\s+|!\s*)/, "").trim();
+      term = term.replace(/^(not\\s+|!\\s*)/, "").trim();
     }
-    const tokens = term.split(/\s+/);
+    const tokens = term.split(/\\s+/);
+    let protocolQualifier: "tcp" | "udp" | null = null;
+    if (tokens[0] === "tcp" || tokens[0] === "udp") {
+      protocolQualifier = tokens.shift() as "tcp" | "udp";
+    } else if (tokens[0] === "ip" && tokens[1] === "proto" && (tokens[2] === "tcp" || tokens[2] === "udp")) {
+      protocolQualifier = tokens[2] as "tcp" | "udp";
+      tokens.splice(0, 3);
+    }
+
+    const protocol = (packet.protocol || "").toUpperCase();
+    const protocolMatches = protocolQualifier === "tcp"
+      ? ["TCP", "SSH", "SSHV2", "TELNET", "HTTP"].some((value) => protocol.includes(value))
+      : protocolQualifier === "udp"
+        ? protocol.includes("UDP")
+        : true;
+
     let matched = false;
     let recognized = false;
 
-    if (tokens.length === 3 && tokens[0] === "dst" && tokens[1] === "port") {
+    if (tokens.length === 0 && protocolQualifier) {
+      recognized = true;
+      matched = protocolMatches;
+    } else if (tokens.length === 3 && tokens[0] === "dst" && tokens[1] === "port") {
       const port = Number(tokens[2]);
       if (!Number.isInteger(port) || port < 0 || port > 65535) return false;
       recognized = true;
@@ -172,23 +190,15 @@ export function evaluateBpfFilter(packet: {
       if (!isValidIpv4Cidr(tokens[2])) return false;
       recognized = true;
       matched = ipv4CidrContains(packet.sourceIp, tokens[2]);
-    } else if (tokens.length === 3 && tokens[0] === "tcp" && tokens[1] === "flags") {
+    } else if (tokens.length === 2 && tokens[0] === "flags") {
       const validFlags = new Set(["fin", "syn", "rst", "psh", "ack", "urg", "ece", "cwr"]);
-      if (!validFlags.has(tokens[2])) return false;
+      if (!validFlags.has(tokens[1])) return false;
       recognized = true;
-      matched = Array.isArray(packet.tcpFlags) && packet.tcpFlags.some((flag) => flag.toLowerCase() === tokens[2]);
-    } else if ((tokens.length === 3 && tokens[0] === "ip" && tokens[1] === "proto" && tokens[2] === "tcp") ||
-               (tokens.length === 1 && tokens[0] === "tcp")) {
-      recognized = true;
-      const protocol = (packet.protocol || "").toUpperCase();
-      matched = ["TCP", "SSH", "SSHV2", "TELNET", "HTTP"].some((value) => protocol.includes(value));
-    } else if ((tokens.length === 3 && tokens[0] === "ip" && tokens[1] === "proto" && tokens[2] === "udp") ||
-               (tokens.length === 1 && tokens[0] === "udp")) {
-      recognized = true;
-      matched = (packet.protocol || "").toUpperCase().includes("UDP");
+      matched = Array.isArray(packet.tcpFlags) && packet.tcpFlags.some((flag) => flag.toLowerCase() === tokens[1]);
     }
 
     if (!recognized) return false;
+    matched = matched && protocolMatches;
     return negate ? !matched : matched;
   };
 

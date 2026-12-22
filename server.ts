@@ -4,6 +4,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import dotenv from "dotenv";
 import { createServer } from "http";
+import { timingSafeEqual } from "crypto";
 import { Server } from "socket.io";
 import { ethers } from "ethers";
 import { FirewallManager, HoneypotEngine } from "./server/honeypot";
@@ -11,16 +12,58 @@ import { FirewallManager, HoneypotEngine } from "./server/honeypot";
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
+const BIND_HOST = process.env.AEGIS_BIND_HOST || "127.0.0.1";
+const API_TOKEN = process.env.AEGIS_API_TOKEN || "";
+const IS_LOOPBACK_BIND = BIND_HOST === "127.0.0.1" || BIND_HOST === "::1" || BIND_HOST === "localhost";
+if (!IS_LOOPBACK_BIND && API_TOKEN.length < 32) {
+  throw new Error("Non-loopback binding requires AEGIS_API_TOKEN with at least 32 characters.");
+}
+if (API_TOKEN && API_TOKEN.length < 32) {
+  throw new Error("AEGIS_API_TOKEN must contain at least 32 characters.");
+}
 
-app.use(express.json());
+app.use(express.json({ limit: "256kb" }));
+
+function tokenMatches(candidate: string): boolean {
+  if (!API_TOKEN) return false;
+  const supplied = Buffer.from(candidate);
+  const expected = Buffer.from(API_TOKEN);
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
+// Local-only by default. When exposed behind a trusted gateway, the gateway must
+// inject AEGIS_API_TOKEN; do not ship this token to browser code.
+app.use("/api", (req, res, next) => {
+  if (IS_LOOPBACK_BIND && !API_TOKEN) return next();
+  const authorization = req.header("authorization") || "";
+  const candidate = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!tokenMatches(candidate)) return res.status(401).json({ error: "Unauthorized" });
+  next();
+});
 
 // Initialize HTTP server and socket.io for real-time telemetry stream
 const httpServer = createServer(app);
+const allowedOrigins = new Set(
+  (process.env.AEGIS_ALLOWED_ORIGINS || "http://localhost:3000,http://127.0.0.1:3000")
+    .split(",").map((value) => value.trim()).filter(Boolean)
+);
 const io = new Server(httpServer, {
-  cors: {
-    origin: "*",
+  cors: { origin: Array.from(allowedOrigins) },
+  allowRequest: (req, callback) => {
+    const origin = req.headers.origin;
+    const remote = req.socket.remoteAddress || "";
+    const loopbackRemote = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
+    callback(null, origin ? allowedOrigins.has(origin) : loopbackRemote);
   },
+});
+io.use((socket, next) => {
+  if (IS_LOOPBACK_BIND && !API_TOKEN) return next();
+  const header = socket.handshake.headers.authorization || "";
+  const headerToken = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const authToken = typeof socket.handshake.auth?.token === "string" ? socket.handshake.auth.token : "";
+  if (tokenMatches(authToken || headerToken)) return next();
+  next(new Error("Unauthorized"));
 });
 
 // Initialize Honeypot Subsystem and Firewall Enforcer
@@ -28,7 +71,9 @@ const firewall = new FirewallManager(io);
 const honeypot = new HoneypotEngine(firewall, io);
 
 // Mount Web Decoy Honeypot Traps (e.g. /admin, /.env, /wp-login.php, etc.)
-app.use(honeypot.createWebHoneypotMiddleware());
+if (process.env.AEGIS_ENABLE_WEB_HONEYPOT === "true") {
+  app.use(honeypot.createWebHoneypotMiddleware());
+}
 
 
 // Secure RPC Connection via Local Auth Proxy
@@ -81,55 +126,14 @@ const broadcastSimulatedBlock = () => {
     block: simulatedBlockHeight,
     hash: hash,
     txCount: txCount,
-    timestamp: Math.floor(Date.now() / 1000)
+    timestamp: Math.floor(Date.now() / 1000),
+    provenance: "SIMULATION"
   };
   io.emit("telemetry_update", blockData);
   return blockData;
 };
 
-// Stream simulated blocks every 8 seconds when offline
-setInterval(() => {
-  if (!isRealRPC) {
-    broadcastSimulatedBlock();
-  }
-}, 8000);
-
-const SATCOM_INTERCEPT_EVENTS = [
-  { type: "MITM_INTERCEPT", message: "PCKT_7877: TELNET CLNT -> SRV | Raw: 'show interface'", severity: "INFO" },
-  { type: "MITM_INTERCEPT", message: "PCKT_8369: IP 192.168.1.42 -> 192.168.1.100 [PROTO: PORT 23] - Unencrypted command channel active.", severity: "WARN" },
-  { type: "MITM_INTERCEPT", message: "PCKT_4672: IP 10.0.0.42 -> 192.168.1.100 [PROTO: HTTPS] - Client Hello TLSv1.3 [ENCRYPTED - NO INTERCEPT]", severity: "INFO" },
-  { type: "MITM_INTERCEPT", message: "PCKT_7542: HTTP RESP | Body: '{\"status\": \"DEGRADED\", \"modem_temp\": \"54.2 C\", \"snr\": \"9.4 dB\"}'", severity: "INFO" },
-  { type: "MITM_INTERCEPT", message: "PCKT_7774: IP 192.168.1.42 -> 192.168.1.100 [PROTO: HTTP] - GET /api/v1/system_status.json", severity: "INFO" },
-  { type: "MITM_INTERCEPT", message: "PCKT_2327: DNS Exfiltration Payload Found in Subdomain Base64: 'Zmx1eF9kZXRlY3RfZGF0YQ=='", severity: "WARN" },
-  { type: "MITM_INTERCEPT", message: "PCKT_5663: IP 192.168.1.100 -> 8.8.8.8 [PROTO: DNS] - Query: 'telemetry-upload.telstar11n.exfil.org'", severity: "WARN" },
-  { type: "MITM_INTERCEPT", message: "PCKT_8058: MODBUS/VSAT Slave -> Master | STATUS: ACK (BUC_LEVEL=OK, LNB_TEMP=32.4C)", severity: "INFO" },
-  { type: "MITM_INTERCEPT", message: "PCKT_9795: MODBUS/VSAT Master -> Slave | CMD: SET_UPLINK_GAIN 12.5dB [STIA_OVERRIDE_CAPABILITY]", severity: "WARN" },
-  { type: "MITM_INTERCEPT", message: "PCKT_6889: HTTP BODY DATA DETECTED | Raw: '{user: \"admin\", pass: \"S@tCom123!\"}' [ALERT: PLAIN-TEXT PASSWORD EXPOSED]", severity: "CRITICAL" },
-  { type: "GPS_OP_EVENT", message: "BROADCASTING_FALSE_TELEMETRY | COORDS: [45.34011, -75.63116] (Telstar 11N / Ottawa Sector)", severity: "CRITICAL" },
-  { type: "GPS_OP_EVENT", message: "CEASED_FALSE_TELEMETRY | COORDS: [45.34011, -75.63116] (Telstar 11N / Ottawa Sector)", severity: "INFO" }
-];
-
-// Simulated Threat Intelligence Feed from Aegis
-let eventIndex = 0;
-setInterval(() => {
-  if (Math.random() > 0.4) {
-    const event = SATCOM_INTERCEPT_EVENTS[eventIndex];
-    eventIndex = (eventIndex + 1) % SATCOM_INTERCEPT_EVENTS.length;
-    io.emit("security_alert", {
-      type: event.type,
-      message: event.message,
-      severity: event.severity
-    });
-  } else {
-    const ping = Math.floor(Math.random() * 15) + 1;
-    io.emit("security_alert", {
-      type: "IDS_LOG",
-      message: `Dropped ${ping} unauthorized packets at perimeter firewall.`,
-      severity: "INFO"
-    });
-  }
-}, 8000);
-
+// No synthetic blocks are emitted automatically. Use the explicit local demo action only.
 // Set up WebSocket connections
 io.on("connection", (socket) => {
   console.log("[+] Secure connection established to Dashboard UI.");
@@ -153,7 +157,8 @@ io.on("connection", (socket) => {
     io.emit("security_alert", {
       type: "DECRYPTION_ATTEMPT",
       message: `Aegis Quantum Firewall blocked interceptor trying to parse ${packets} TLS Handshake signatures.`,
-      severity: "WARN"
+      severity: "WARN",
+      provenance: "SIMULATION"
     });
   });
 
@@ -637,7 +642,10 @@ app.post("/api/report/generate-cover", async (req, res) => {
 // Custom Advanced Quantum AI Models Registry & Telemetry Endpoint
 app.get("/api/quantum-ai/models", (req, res) => {
   res.json({
-    status: "ONLINE",
+    status: "SIMULATOR_ONLY",
+    provenance: "SIMULATION",
+    backend: "classical-statevector-simulator",
+    quantumHardwareConnected: false,
     engineVersion: "Aegis QML Core v4.0.2",
     models: [
       {
@@ -727,7 +735,8 @@ Briefly explain the quantum mechanics rationale (e.g. quantum phase estimation, 
 
   res.json({
     explanation,
-    status: "SUCCESS"
+    status: "SIMULATION_ONLY",
+    provenance: "SIMULATION"
   });
 });
 
@@ -747,11 +756,11 @@ async function startServer() {
     });
   }
 
-  httpServer.listen(PORT, "0.0.0.0", () => {
+  httpServer.listen(PORT, BIND_HOST, () => {
     console.log(`========================================================`);
     console.log(`[+] PALANTIR DASHBOARD LIVE`);
     console.log(`[+] Routing through shadow313 proxy on port ${PORT}...`);
-    console.log(`[+] Access UI at: http://127.0.0.1:${PORT}`);
+    console.log(`[+] Access UI at: http://${BIND_HOST}:${PORT}`);
     console.log(`========================================================`);
   });
 }

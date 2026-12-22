@@ -7,7 +7,7 @@ import { createServer } from "http";
 import { isApiRequestAuthorized, isLoopbackAddress, parseAllowedOrigins } from "./server/security";
 import { Server } from "socket.io";
 import { ethers } from "ethers";
-import { FirewallManager, HoneypotEngine } from "./server/honeypot";
+import { FirewallManager, HoneypotEngine, isValidIp } from "./server/honeypot";
 
 dotenv.config();
 
@@ -235,9 +235,16 @@ app.get("/api/firewall/rules", (req, res) => {
 
 // Record an application-level block request. Host firewall enforcement is disabled.
 app.post("/api/firewall/block", async (req, res) => {
-  const { ip, reason, tool } = req.body;
-  if (!ip) {
-    return res.status(400).json({ error: "IP address is required." });
+  const body = req.body || {};
+  const { ip, reason, tool } = body;
+  if (typeof ip !== "string" || !isValidIp(ip)) {
+    return res.status(400).json({ error: "A valid IPv4 or IPv6 address is required." });
+  }
+  if (reason !== undefined && (typeof reason !== "string" || reason.length > 240)) {
+    return res.status(400).json({ error: "reason must be a string of at most 240 characters." });
+  }
+  if (tool !== undefined && !["iptables", "ufw", "ip-route"].includes(tool)) {
+    return res.status(400).json({ error: "tool must be iptables, ufw, or ip-route." });
   }
 
   try {
@@ -254,8 +261,9 @@ app.post("/api/firewall/block", async (req, res) => {
 
 // Unban IP and remove firewall rule
 app.post("/api/firewall/unban", async (req, res) => {
-  const { ip } = req.body;
-  if (!ip) {
+  const body = req.body || {};
+  const { ip } = body;
+  if (typeof ip !== "string" || !isValidIp(ip)) {
     return res.status(400).json({ error: "IP address is required." });
   }
 
@@ -291,10 +299,26 @@ app.post("/api/firewall/clear-all", (req, res) => {
 
 // Simulate Honeypot Intrusion and Firewall Enforcement for interactive testing
 app.post("/api/honeypot/simulate-attack", async (req, res) => {
-  const { type, ip, username, password, command } = req.body;
+  const body = req.body || {};
+  const { type = "ssh", ip, username, password, command } = body;
+  if (!["ssh", "telnet", "web", "satcom"].includes(type)) {
+    return res.status(400).json({ error: "type must be ssh, telnet, web, or satcom." });
+  }
+  if (ip !== undefined && (typeof ip !== "string" || !isValidIp(ip))) {
+    return res.status(400).json({ error: "ip must be a valid IPv4 or IPv6 address." });
+  }
+  for (const [field, value, limit] of [
+    ["username", username, 128],
+    ["password", password, 128],
+    ["command", command, 1024]
+  ] as const) {
+    if (value !== undefined && (typeof value !== "string" || value.length > limit)) {
+      return res.status(400).json({ error: `${field} must be a string of at most ${limit} characters.` });
+    }
+  }
   try {
     const log = await honeypot.simulateAttack({
-      type: type || "ssh",
+      type,
       ip,
       username,
       password,

@@ -124,7 +124,7 @@ export function IncidentReportGenerator({
         const mediumCount = active.filter((item) => item.severity === "MEDIUM" || item.severity === "LOW").length;
         const remediatedCount = entry.vulnerabilities.filter((item) => item.isRemediated).length +
           (entry.remediationsPerformed?.length || 0);
-        const status: "CRITICAL" | "HIGH" | "NOMINAL" | "REMEDIATED" =
+        const status: "CRITICAL" | "HIGH" | "NOMINAL" | "REMEDIATED FINDINGS" =
           entry.overallRiskScore >= 70 ? "CRITICAL" : entry.overallRiskScore >= 35 ? "HIGH" : "NOMINAL";
         return {
           id: entry.id,
@@ -526,10 +526,10 @@ export function IncidentReportGenerator({
                   }`}
                 >
                   <span className="font-bold flex items-center justify-between text-emerald-400">
-                    PQC Compliant
+                    Neutral Baseline
                     {selectedTheme === "compliant" && <Check className="w-3.5 h-3.5 text-emerald-400" />}
                   </span>
-                  <span className="text-[9px] text-slate-500 mt-1">Emerald Crystal Shield</span>
+                  <span className="text-[9px] text-slate-500 mt-1">Neutral Emerald Design</span>
                 </button>
 
                 <button
@@ -594,13 +594,13 @@ export function IncidentReportGenerator({
             {/* Quick Vulnerability Matrix Snapshot */}
             <div className="bg-[#0b1326] border border-white/10 rounded-xl p-4 space-y-3 font-mono">
               <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-white uppercase tracking-wider">Flaw Profile Summary</span>
+                <span className="text-xs font-bold text-white uppercase tracking-wider">Supplied Audit Summary</span>
                 <span className="text-xs font-extrabold text-[#14f7ff]">{hasAuditResult ? `${effectiveAudit.overallRiskScore}% supplied risk score` : "Risk not assessed"}</span>
               </div>
 
               <div className="space-y-1.5 text-[10.5px]">
                 <div className="flex justify-between text-slate-300">
-                  <span>Detected Cryptographic Flaws:</span>
+                  <span>Findings in supplied audit:</span>
                   <span className="font-bold text-white">{effectiveAudit.vulnerabilities.length}</span>
                 </div>
                 <div className="flex justify-between text-slate-300">
@@ -808,21 +808,21 @@ export function IncidentReportGenerator({
                           </span>
                         </div>
                         <div className="bg-[#0b1326] border border-red-500/30 p-1 rounded text-center">
-                          <span className="block text-[6.5px] text-slate-400">PEAK THREAT</span>
+                          <span className="block text-[6.5px] text-slate-400">PEAK REPORTED RISK</span>
                           <span className="block text-[8.5px] font-bold text-red-400">
                             {hasAuditResult && timelinePoints.length > 0 ? `${Math.max(0, ...timelinePoints.map((p) => p.riskScore || 0))}%` : "N/A"}
                           </span>
                         </div>
                         <div className="bg-[#0b1326] border border-cyan-500/30 p-1 rounded text-center">
-                          <span className="block text-[6.5px] text-slate-400">ISOLATED</span>
+                          <span className="block text-[6.5px] text-slate-400">UNRESOLVED FINDINGS</span>
                           <span className="block text-[8.5px] font-bold text-[#14f7ff]">
-                            {timelinePoints.length > 0 ? Math.max(0, ...timelinePoints.map((p) => p.totalVulnerabilities || 0)) : 0} Flaws
+                            {hasAuditResult && timelinePoints.length > 0 ? Math.max(0, ...timelinePoints.map((p) => p.totalVulnerabilities || 0)) : "N/A"}
                           </span>
                         </div>
                         <div className="bg-[#0b1326] border border-emerald-500/30 p-1 rounded text-center">
                           <span className="block text-[6.5px] text-slate-400">REMEDIATED</span>
                           <span className="block text-[8.5px] font-bold text-emerald-400">
-                            {timelinePoints.length > 0 ? Math.max(0, ...timelinePoints.map((p) => p.remediatedCount || 0)) : 0} Done
+                            {hasAuditResult && timelinePoints.length > 0 ? Math.max(0, ...timelinePoints.map((p) => p.remediatedCount || 0)) : "N/A"}
                           </span>
                         </div>
                       </div>
@@ -1020,7 +1020,7 @@ export function IncidentReportGenerator({
                       </div>
 
                       <div className="border border-slate-300 bg-slate-50 p-2 rounded font-mono text-[7px] space-y-1">
-                        <span className="font-bold text-slate-800 block">FORENSIC AUDIT CHECKSUM (SHA-256):</span>
+                        <span className="font-bold text-slate-800 block">REPORT METADATA DIGEST (SHA-256):</span>
                         <span className="text-slate-600 block break-all">{forensicHash}</span>
                       </div>
 
@@ -1040,7 +1040,7 @@ export function IncidentReportGenerator({
 
                       <div className="border-t border-slate-200 pt-1 flex justify-between text-[7px] text-slate-400 font-mono">
                         <span>PAGE 5 OF 5</span>
-                        <span>FORENSIC CERTIFICATION SIGN-OFF</span>
+                        <span>DRAFT REVIEW / ACKNOWLEDGMENT</span>
                       </div>
                     </div>
                   )}

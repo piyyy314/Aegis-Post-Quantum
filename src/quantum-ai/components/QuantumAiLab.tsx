@@ -65,7 +65,7 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
     id: "qsvm",
     name: "AegisQSVM",
     tagline: "Quantum Support Vector Machine & Fidelity Kernel",
-    architecture: "2nd-Order Pauli ZZ-Feature Map -> Quantum State Overlap Fidelity -> Dual SMO Convex Solver",
+    architecture: "2nd-Order Pauli ZZ-Feature Map -> Quantum State Overlap Fidelity -> Projected Dual-Constraint Optimizer",
     quantumFeatureMap: "ZZ-Feature Map: U_Φ(x) = exp(i ∑ x_j Z_j + ∑ (π-x_j)(π-x_k) Z_j Z_k) H^⊗n",
     mathematicalFoundation: "Quantum Fidelity Kernel: K(x_i, x_j) = |⟨0^⊗n | U_Φ(x_j)† U_Φ(x_i) | 0^⊗n⟩|^2",
     cyberUseCases: [
@@ -242,7 +242,7 @@ export const QuantumAiLab: React.FC = () => {
       const res = qrcRef.current.train(dataset);
       metric = {
         epoch: nextEpoch,
-        loss: Math.max(0.01, 1 - res.accuracy / 100),
+        loss: res.loss,
         accuracy: res.accuracy,
         entanglementEntropy: res.meanEntanglementEntropy,
         gradientNorm: 0,

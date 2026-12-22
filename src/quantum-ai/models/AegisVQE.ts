@@ -41,13 +41,9 @@ export class AegisVQE {
     this.J_couplings = Array.from({ length: numQubits }, () => new Array(numQubits).fill(0));
     this.constantOffset = 0;
 
-    // Initialize with a default cryptographic lattice basis (simulating Kyber lattice module)
-    this.setupLatticeProblem([
-      [4, 1, 2, -1],
-      [1, 5, -2, 3],
-      [2, -2, 6, 1],
-      [-1, 3, 1, 5],
-    ].slice(0, numQubits).map(row => row.slice(0, numQubits)));
+    // Deterministic identity basis is a transparent toy fixture, not a Kyber parameter set.
+    this.setupLatticeProblem(Array.from({ length: numQubits }, (_, row) =>
+      Array.from({ length: numQubits }, (_, column) => row === column ? 1 : 0)));
   }
 
   /**
@@ -91,6 +87,9 @@ export class AegisVQE {
    * Build Hardware-Efficient Ansatz (HEA) circuit
    */
   buildAnsatz(params: number[] = this.parameters): QuantumCircuit {
+    if (!Array.isArray(params) || params.length !== 2 * this.numQubits * this.layers || params.some(value => !Number.isFinite(value))) {
+      throw new Error("VQE parameter vector has an invalid length or non-finite value.");
+    }
     const circuit = new QuantumCircuit(this.numQubits);
 
     let pIdx = 0;

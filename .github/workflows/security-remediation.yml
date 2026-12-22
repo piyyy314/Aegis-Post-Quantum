@@ -1,0 +1,42 @@
+name: AEGIS security remediation CI
+
+on:
+  push:
+    branches:
+      - fix/aegis-p0-security-hardening
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regenerate lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Security regression tests
+        run: npm test
+      - name: Type-check
+        run: npm run lint
+      - name: Production build
+        run: npm run build
+      - name: Commit regenerated lockfile
+        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/aegis-p0-security-hardening'
+        run: |
+          git add package-lock.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore(deps): regenerate patched dependency lockfile'
+          git push

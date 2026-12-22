@@ -9,6 +9,7 @@ import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
 import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
 import { AegisVQC } from "../src/quantum-ai/models/AegisVQC";
 import { evaluateBpfFilter, isIpWhitelisted, WhitelistedIpEntry } from "../src/components/PacketFilterPanel";
+import { tokenMatches, isLoopbackAddress, parseAllowedOrigins } from "../server/security";
 
 test("host firewall enforcement is disabled by default", async () => {
   const firewall = new FirewallManager();
@@ -235,4 +236,22 @@ test("VQC rejects invalid configuration and feature inputs", () => {
   const model = new AegisVQC({ numQubits: 1, layers: 1 });
   assert.throws(() => model.buildCircuit([]), /non-empty array/i);
   assert.throws(() => model.buildCircuit([Number.POSITIVE_INFINITY]), /finite numbers/i);
+});
+
+test("API token comparison requires exact secret and equal length", () => {
+  assert.equal(tokenMatches("a".repeat(32), "a".repeat(32)), true);
+  assert.equal(tokenMatches("a".repeat(31), "a".repeat(32)), false);
+  assert.equal(tokenMatches("b".repeat(32), "a".repeat(32)), false);
+  assert.equal(tokenMatches("anything", ""), false);
+});
+
+test("loopback detection and allowed-origin parsing fail closed", () => {
+  assert.equal(isLoopbackAddress("127.0.0.1"), true);
+  assert.equal(isLoopbackAddress("127.88.1.2"), true);
+  assert.equal(isLoopbackAddress("::1"), true);
+  assert.equal(isLoopbackAddress("::ffff:127.0.0.1"), true);
+  assert.equal(isLoopbackAddress("192.0.2.1"), false);
+  const origins = parseAllowedOrigins("https://aegis.example, not a url, ftp://invalid.example");
+  assert.equal(origins.has("https://aegis.example"), true);
+  assert.equal(origins.size, 1);
 });

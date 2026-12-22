@@ -62,11 +62,32 @@ export class AegisVQE {
       throw new Error(`Basis must contain exactly ${n} row vectors.`);
     }
     const dimension = basisMatrix[0]?.length;
-    if (!Number.isInteger(dimension) || dimension < 1 ||
+    if (!Number.isInteger(dimension) || dimension < n ||
         basisMatrix.some((row) => !Array.isArray(row) || row.length !== dimension ||
           row.some((value) => !Number.isFinite(value)))) {
-      throw new Error("Basis rows must have equal non-zero length and finite numeric entries.");
+      throw new Error("Basis must have at least n columns, equal row lengths, and finite numeric entries.");
     }
+
+    // Require full row rank so no non-zero coefficient vector maps to the zero vector.
+    const echelon = basisMatrix.map((row) => row.map(Number));
+    let rank = 0;
+    for (let column = 0; column < dimension && rank < n; column++) {
+      let pivot = rank;
+      for (let row = rank + 1; row < n; row++) {
+        if (Math.abs(echelon[row][column]) > Math.abs(echelon[pivot][column])) pivot = row;
+      }
+      if (Math.abs(echelon[pivot][column]) < 1e-10) continue;
+      [echelon[rank], echelon[pivot]] = [echelon[pivot], echelon[rank]];
+      const pivotValue = echelon[rank][column];
+      for (let col = column; col < dimension; col++) echelon[rank][col] /= pivotValue;
+      for (let row = 0; row < n; row++) {
+        if (row === rank) continue;
+        const factor = echelon[row][column];
+        for (let col = column; col < dimension; col++) echelon[row][col] -= factor * echelon[rank][col];
+      }
+      rank++;
+    }
+    if (rank !== n) throw new Error("Basis vectors must be linearly independent.");
 
     // Rows are basis vectors, so G_ij = b_i dot b_j (G = B B^T).
     const G: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));

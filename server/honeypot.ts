@@ -120,22 +120,8 @@ export class FirewallManager {
     preferredTool: "iptables" | "ufw" | "ip-route" = "iptables"
   ): Promise<FirewallRule> {
     const rawClean = ip.replace(/^::ffff:/, "").trim();
-    if (!rawClean || rawClean === "127.0.0.1" || rawClean === "localhost") {
-      // Don't ban localhost for system stability, but record simulated rule if explicitly requested
-      const dummyRule: FirewallRule = {
-        id: `fw_sim_${Date.now()}`,
-        ip: "198.51.100.22",
-        reason: reason || "Simulated Loopback Probe Block",
-        firewallTool: preferredTool,
-        commandExecuted: `iptables -I INPUT -s 198.51.100.22 -j DROP`,
-        executionStatus: "CONTAINER_ENFORCED",
-        bannedAt: new Date().toLocaleTimeString(),
-        packetsDropped: 1,
-        active: true
-      };
-      this.rules.set(dummyRule.ip, dummyRule);
-      this.broadcastRule(dummyRule);
-      return dummyRule;
+    if (!rawClean || rawClean === "127.0.0.1" || rawClean === "::1" || rawClean === "localhost") {
+      throw new Error("Refusing to create a firewall rule for an empty or loopback address.");
     }
 
     const cleanIp = sanitizeIp(rawClean);

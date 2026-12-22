@@ -219,6 +219,10 @@ export const QuantumAiLab: React.FC = () => {
 
   // Step 1 training epoch
   const stepTrainingEpoch = () => {
+    if (selectedModelId === "qrc" && currentEpoch > 0) {
+      setIsTraining(false);
+      return;
+    }
     const dataset = CYBER_SECURITY_DATASETS[0].samples;
     const nextEpoch = currentEpoch + 1;
 
@@ -226,7 +230,7 @@ export const QuantumAiLab: React.FC = () => {
     if (selectedModelId === "vqc") {
       metric = vqcRef.current.trainEpoch(dataset, nextEpoch);
     } else if (selectedModelId === "qsvm") {
-      const res = qsvmRef.current.train(dataset, 5);
+      const res = qsvmRef.current.train(dataset, nextEpoch * 5);
       metric = {
         epoch: nextEpoch,
         loss: res.loss,
@@ -250,10 +254,10 @@ export const QuantumAiLab: React.FC = () => {
       metric = vqeRef.current.trainEpoch(nextEpoch);
     }
 
-    setCurrentEpoch(nextEpoch);
+    setCurrentEpoch(selectedModelId === "qrc" ? maxEpochs : nextEpoch);
     setEpochHistory(prev => [...prev.slice(-30), metric]);
 
-    if (nextEpoch >= maxEpochs) {
+    if (selectedModelId === "qrc" || nextEpoch >= maxEpochs) {
       setIsTraining(false);
     }
   };
@@ -479,7 +483,7 @@ export const QuantumAiLab: React.FC = () => {
               : "text-slate-400 hover:text-white"
           }`}
         >
-          <Activity className="w-3.5 h-3.5" /> Live Training Studio
+          <Activity className="w-3.5 h-3.5" /> Simulator Training Studio
         </button>
 
         <button
@@ -490,7 +494,7 @@ export const QuantumAiLab: React.FC = () => {
               : "text-slate-400 hover:text-white"
           }`}
         >
-          <Zap className="w-3.5 h-3.5" /> Threat Inference Playground
+          <Zap className="w-3.5 h-3.5" /> Model Output Playground
         </button>
 
         <button
@@ -512,7 +516,7 @@ export const QuantumAiLab: React.FC = () => {
               : "text-slate-400 hover:text-white"
           }`}
         >
-          <FileCode className="w-3.5 h-3.5" /> Hardware Exporter
+          <FileCode className="w-3.5 h-3.5" /> Circuit Exporter
         </button>
       </div>
 

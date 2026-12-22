@@ -416,6 +416,9 @@ export const QuantumAiLab: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-fade-in font-sans">
+      <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-3 text-xs font-mono text-amber-200">
+        CLASSICAL SIMULATION ONLY — this lab runs JavaScript statevector and classical model code. It is not connected to quantum hardware. Seeded benchmark values, inferred confidence, and displayed advantage ratios are not validated experimental measurements.
+      </div>
       {/* Top Banner & Model Selector Buttons */}
       <div className="border border-blue-500/20 bg-[#0a0f1d] p-5 rounded-xl shadow-2xl flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-white/5 pb-4">
@@ -425,18 +428,18 @@ export const QuantumAiLab: React.FC = () => {
                 <Sparkles className="w-4 h-4 text-[#14f7ff] animate-pulse" />
               </div>
               <h2 className="text-base font-mono font-bold text-white uppercase tracking-wider">
-                Proprietary Quantum AI Models Studio
+                Quantum-Inspired AI Simulator Studio
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Custom mathematical Quantum Machine Learning (QML) models engineered from first principles in complex Hilbert space.
+              Classical statevector simulation and quantum-inspired model experiments. No quantum processor backend or verified quantum advantage is connected.
             </p>
           </div>
 
           <div className="flex items-center gap-2 font-mono text-[10px]">
-            <span className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/40 py-1 px-3 rounded uppercase font-bold flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              Quantum Kernel Engine: ONLINE
+            <span className="bg-amber-950/40 text-amber-300 border border-amber-800/40 py-1 px-3 rounded uppercase font-bold flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-amber-400" />
+              CLASSICAL SIMULATOR ONLY
             </span>
           </div>
         </div>

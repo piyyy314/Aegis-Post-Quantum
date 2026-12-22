@@ -507,7 +507,7 @@ export class HoneypotEngine {
       });
 
       this.sshServer.listen(this.sshPort, "127.0.0.1", () => {
-        console.log(`[+] FAKE SSH HONEYPOT DAEMON listening on 0.0.0.0:${this.sshPort}`);
+        console.log(`[+] FAKE SSH HONEYPOT DAEMON listening on 127.0.0.1:${this.sshPort}`);
       });
 
       this.sshServer.on("error", (err: any) => {
@@ -702,7 +702,7 @@ export class HoneypotEngine {
       });
 
       this.telnetServer.listen(this.telnetPort, "127.0.0.1", () => {
-        console.log(`[+] FAKE TELNET HONEYPOT SERVICE listening on 0.0.0.0:${this.telnetPort}`);
+        console.log(`[+] FAKE TELNET HONEYPOT SERVICE listening on 127.0.0.1:${this.telnetPort}`);
       });
 
       this.telnetServer.on("error", (err: any) => {

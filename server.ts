@@ -205,7 +205,7 @@ app.get("/api/config", (req, res) => {
 
 function requireOperatorAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
   const configuredToken = process.env.AEGIS_OPERATOR_TOKEN;
-  const supplied = req.header("authorization")?.replace(/^Bearer\\s+/i, "") || "";
+  const supplied = req.header("authorization")?.replace(/^Bearer\s+/i, "") || "";
   if (!configuredToken) return res.status(503).json({ error: "Operator actions are disabled: AEGIS_OPERATOR_TOKEN is not configured." });
   const expected = Buffer.from(configuredToken);
   const actual = Buffer.from(supplied);

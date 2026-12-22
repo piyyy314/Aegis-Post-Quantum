@@ -1,10 +1,10 @@
 /**
  * Quantum Circuit & AI Model Exporter
- * Generates valid Python (Qiskit & PennyLane) code and raw JSON payloads
- * to enable external execution on physical quantum hardware (IBM Quantum, Rigetti, IonQ).
+ * Generates validated Python source for local Qiskit Aer and PennyLane simulators.
+ * Hardware execution requires a separate provider, transpilation, credentials, and job submission.
  */
 
-import { QuantumCircuit, CircuitInstruction } from "../core/QuantumCircuit";
+import { QuantumCircuit } from "../core/QuantumCircuit";
 
 export class CircuitExporter {
   /**
@@ -90,7 +90,7 @@ export class CircuitExporter {
       `job = simulator.run(compiled_circuit, shots=1024)`,
       `result = job.result()`,
       `counts = result.get_counts(qc)`,
-      `print("[+] Aegis Quantum QPU Measurement Histogram:", counts)`
+      `print("[+] Aegis local Aer simulator measurement histogram:", counts)`
     );
 
     return lines.join("\n");
@@ -105,6 +105,7 @@ export class CircuitExporter {
     const lines: string[] = [
       `# ==============================================================================`,
       `# Aegis Quantum Defense Suite - PennyLane circuit export`,
+      `# Uses default.qubit classical simulation; this does not submit a hardware job.`,
       `# ==============================================================================`,
       `import pennylane as qml`,
       `from pennylane import numpy as np`,
@@ -183,8 +184,9 @@ export class CircuitExporter {
    * Export circuit to Raw JSON schema
    */
   static toJson(circuit: QuantumCircuit): string {
+    this.validateCircuit(circuit);
     const payload = {
-      generator: "Aegis Quantum Defense Suite v4.0.2",
+      generator: "Aegis Quantum Defense Suite",
       formatVersion: "1.0",
       numQubits: circuit.numQubits,
       metrics: circuit.getMetrics(),

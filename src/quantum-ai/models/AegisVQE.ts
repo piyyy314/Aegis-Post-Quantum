@@ -1,6 +1,6 @@
 /**
  * AegisVQE: Variational Quantum Eigensolver for Post-Quantum Lattice Cryptanalysis
- * Maps the Shortest Vector Problem (SVP) of lattice cryptography into an Ising Hamiltonian:
+ * Maps a restricted binary subset-lattice objective into an Ising Hamiltonian (not general SVP):
  * H = sum_i h_i Z_i + sum_{i<j} J_ij Z_i Z_j
  * and optimizes variational quantum ansatz parameters to locate the ground state energy.
  */
@@ -19,14 +19,17 @@ export class AegisVQE {
   readonly layers: number;
   parameters: number[];
 
-  // Ising Hamiltonian parameters derived from lattice Gram matrix B^T B
+  // Ising parameters for the row-vector Gram matrix B B^T
   private h_coeffs: number[];   // Linear Pauli-Z coefficients h_i
   private J_couplings: number[][]; // Quadratic Pauli-ZZ couplings J_ij
   private constantOffset: number;
+  private gramMatrix: number[][] = [];
   private minGroundStateEnergy: number = Infinity;
   private bestStateVector: string = "";
 
   constructor(numQubits: number = 4, layers: number = 2) {
+    if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 14) throw new Error("AegisVQE requires an integer qubit count from 1 to 14.");
+    if (!Number.isInteger(layers) || layers < 1 || layers > 32) throw new Error("VQE layers must be an integer from 1 to 32.");
     this.numQubits = numQubits;
     this.layers = layers;
 
@@ -49,45 +52,41 @@ export class AegisVQE {
 
   /**
    * Map Lattice Basis matrix B to Ising Hamiltonian:
-   * ||v||^2 = x^T (B^T B) x with x_i in {0, 1} mapped to (1 - Z_i)/2
+   * Restricted objective: ||sum_i x_i b_i||^2 = x^T (B B^T) x, x_i in {0,1}.
    */
   setupLatticeProblem(basisMatrix: number[][]): void {
     const n = this.numQubits;
-    // Compute Gram matrix G = B^T * B
+    if (!Array.isArray(basisMatrix) || basisMatrix.length !== n || !Array.isArray(basisMatrix[0]) || basisMatrix[0].length < 1) {
+      throw new Error(`Lattice basis must contain exactly ${n} non-empty basis vectors.`);
+    }
+    const dimension = basisMatrix[0].length;
+    if (basisMatrix.some(row => !Array.isArray(row) || row.length !== dimension || row.some(value => !Number.isFinite(value)))) {
+      throw new Error("Lattice basis must be rectangular and contain only finite numbers.");
+    }
+    // Rows are basis vectors b_i; their Gram matrix is G_ij = b_i dot b_j.
     const G: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
-        let sum = 0;
-        for (let k = 0; k < basisMatrix[0].length; k++) {
-          sum += (basisMatrix[i][k] ?? 0) * (basisMatrix[j][k] ?? 0);
-        }
-        G[i][j] = sum;
+        for (let k = 0; k < dimension; k++) G[i][j] += basisMatrix[i][k] * basisMatrix[j][k];
       }
     }
-
-    // Expand x^T G x = sum_{i,j} G_ij (1 - Z_i)/2 * (1 - Z_j)/2
-    // = 1/4 * sum_{i,j} G_ij [1 - Z_i - Z_j + Z_i Z_j]
+    this.gramMatrix = G;
     let offset = 0;
     this.h_coeffs = new Array(n).fill(0);
     this.J_couplings = Array.from({ length: n }, () => new Array(n).fill(0));
-
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
-        const g = G[i][j];
-        offset += 0.25 * g;
-
-        this.h_coeffs[i] -= 0.25 * g;
-        this.h_coeffs[j] -= 0.25 * g;
-
-        if (i < j) {
-          this.J_couplings[i][j] += 0.25 * (G[i][j] + G[j][i]);
-        }
+        const value = G[i][j];
+        offset += 0.25 * value;
+        this.h_coeffs[i] -= 0.25 * value;
+        this.h_coeffs[j] -= 0.25 * value;
+        if (i < j) this.J_couplings[i][j] += 0.25 * (G[i][j] + G[j][i]);
       }
     }
-
     this.constantOffset = offset;
+    this.minGroundStateEnergy = Infinity;
+    this.bestStateVector = "";
   }
-
   /**
    * Build Hardware-Efficient Ansatz (HEA) circuit
    */
@@ -141,65 +140,54 @@ export class AegisVQE {
    */
   trainEpoch(epochNum: number): TrainingEpochMetric {
     const shift = Math.PI / 2;
-    const lr = 0.08;
-    const grads = new Array(this.parameters.length);
-
-    const { energy: currentEnergy, state } = this.computeEnergy();
-
-    if (currentEnergy < this.minGroundStateEnergy) {
-      this.minGroundStateEnergy = currentEnergy;
-      // Record most probable computational basis state
-      const probs = state.getProbabilities();
-      let maxP = -1;
-      let maxIdx = 0;
-      for (let i = 0; i < probs.length; i++) {
-        if (probs[i] > maxP) {
-          maxP = probs[i];
-          maxIdx = i;
-        }
-      }
-      this.bestStateVector = maxIdx.toString(2).padStart(this.numQubits, "0");
-    }
-
-    // Parameter Shift Rule for each variational parameter
-    for (let p = 0; p < this.parameters.length; p++) {
-      const orig = this.parameters[p];
-
-      this.parameters[p] = orig + shift;
-      const ePlus = this.computeEnergy().energy;
-
-      this.parameters[p] = orig - shift;
-      const eMinus = this.computeEnergy().energy;
-
-      this.parameters[p] = orig;
-
-      grads[p] = (ePlus - eMinus) / 2;
-      this.parameters[p] -= lr * grads[p];
-    }
-
-    const gradNorm = Math.sqrt(grads.reduce((sum, g) => sum + g * g, 0));
-
+    const learningRate = 0.08;
+    const original = [...this.parameters];
+    const { energy: currentEnergy, state } = this.computeEnergy(original);
+    this.observeBestNonzeroState(state);
+    // Compute every derivative against the same parameter snapshot, then update together.
+    const gradients = original.map((value, index) => {
+      const plus = [...original]; plus[index] = value + shift;
+      const minus = [...original]; minus[index] = value - shift;
+      return (this.computeEnergy(plus).energy - this.computeEnergy(minus).energy) / 2;
+    });
+    this.parameters = original.map((value, index) => value - learningRate * gradients[index]);
+    const gradientNorm = Math.sqrt(gradients.reduce((sum, gradient) => sum + gradient * gradient, 0));
     return {
       epoch: epochNum,
       loss: Math.max(0, currentEnergy),
-      accuracy: Math.max(0, Math.min(100, 100 - currentEnergy * 2)),
+      accuracy: 0, // Not a supervised classifier; accuracy is not defined for this objective.
       entanglementEntropy: state.getEntanglementEntropy(0),
-      gradientNorm: gradNorm,
+      gradientNorm,
     };
   }
 
+  private observeBestNonzeroState(state: QuantumState): void {
+    const probabilities = state.getProbabilities();
+    for (let index = 1; index < probabilities.length; index++) {
+      if (probabilities[index] <= 1e-12) continue;
+      const bits = index.toString(2).padStart(this.numQubits, "0");
+      const vector = bits.split("").map(bit => Number(bit));
+      let energy = 0;
+      for (let i = 0; i < this.numQubits; i++) {
+        for (let j = 0; j < this.numQubits; j++) energy += vector[i] * this.gramMatrix[i][j] * vector[j];
+      }
+      if (energy < this.minGroundStateEnergy) {
+        this.minGroundStateEnergy = energy;
+        this.bestStateVector = bits;
+      }
+    }
+  }
   getShortestVectorSolution(): {
     minEnergy: number;
     vectorBitstring: string;
     cryptanalysisRisk: string;
   } {
     return {
-      minEnergy: Math.round(this.minGroundStateEnergy * 1000) / 1000,
-      vectorBitstring: this.bestStateVector || "0001",
-      cryptanalysisRisk:
-        this.minGroundStateEnergy < 2.0
-          ? "CRITICAL: Quantum Lattice Factorization Threat Detected"
-          : "SECURE: Lattice Hardness Margin Preserved (> 2^128 security)",
+      minEnergy: this.minGroundStateEnergy,
+      vectorBitstring: this.bestStateVector,
+      cryptanalysisRisk: this.bestStateVector
+        ? "NOT_ASSESSED: heuristic binary subset candidate only; this is not a general SVP solver or a security evaluation."
+        : "NOT_RUN: no nonzero candidate state has been observed.",
     };
   }
 }

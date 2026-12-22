@@ -37,14 +37,15 @@ export interface QuantumDatasetSample {
 
 export interface QuantumInferenceResult {
   predictedClass: number; // 0 or 1
-  confidence: number;     // 0 to 1
+  confidence: number;     // uncalibrated decision score in [0, 1], not a probability
+  confidenceIsCalibrated?: boolean;
   quantumExpectation: number; // [-1, 1]
   probabilities: number[];
   entanglementEntropy: number;
   purity: number;
   shotsDistribution?: Record<string, number>;
   inferenceTimeMs: number;
-  quantumAdvantageRatio: number; // Theoretical Hilbert space scaling ratio
+  quantumAdvantageRatio?: number; // Omit unless measured against a defined classical baseline
 }
 
 export interface QuantumBenchmarkRow {

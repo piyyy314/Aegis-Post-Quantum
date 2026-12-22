@@ -107,6 +107,8 @@ export interface HoneypotLogEntry {
   command?: string;
   blocked: boolean;
   firewallRule?: string;
+  provenance?: "OBSERVED_CONNECTION" | "SIMULATION";
+  enforcementScope?: "APPLICATION_LEDGER_ONLY" | "NONE";
   severity: "INFO" | "WARN" | "CRITICAL";
 }
 

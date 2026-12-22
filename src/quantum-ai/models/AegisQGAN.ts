@@ -29,7 +29,7 @@ export class AegisQGAN {
 
     // Generator has 2 rotation parameters per qubit per layer
     const totalGenParams = layers * numQubits * 2;
-    this.genParams = Array.from({ length: totalGenParams }, () => (Math.random() - 0.5) * Math.PI);
+    this.genParams = Array.from({ length: totalGenParams }, (_, index) => Math.sin((index + 1) * 0.754877666) * Math.PI / 2);
 
     // Discriminator takes numQubits expectation features
     this.discWeights = Array.from({ length: numQubits }, () => (Math.random() - 0.5) * 0.5);

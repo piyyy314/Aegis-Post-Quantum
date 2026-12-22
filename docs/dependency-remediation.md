@@ -46,3 +46,10 @@ A subsequent NPMScan repository audit returned the same old resolved versions th
 - QSVM training accuracy remains resubstitution accuracy, not held-out generalization performance; its reported kernel rank is numerical rank.
 
 These corrections are covered by added regression tests. They remain subject to the branch CI result and independent mathematical review.
+
+
+## Lifecycle-script review: @google/genai 2.9.0
+
+The NPMScan install-script flag was traced to the published package's `prepare` script. The matching `googleapis/js-genai` source tag `v2.9.0` shows that `prepare` conditionally creates a CitC `dist` symlink if a helper file exists, then runs the package's own `npm run build` locally or `npm run build-prod` in CI. The script does not interpolate user-controlled input into its shell command. This is a build-at-install side effect, not evidence of malware.
+
+The helper file is conditional and was not present at the inspected repository path. NPM provenance attestation was not present for this exact published version. The repository CI uses `npm ci --ignore-scripts`, so this lifecycle hook is not executed in CI. Keep that control unless the build-at-install behavior is explicitly needed and reviewed.

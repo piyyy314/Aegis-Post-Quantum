@@ -11,17 +11,19 @@ export class CircuitExporter {
    * Export circuit to IBM Qiskit (Python)
    */
   static toQiskit(circuit: QuantumCircuit, circuitName: string = "aegis_quantum_circuit"): string {
+    this.validateCircuit(circuit);
+    const safeCircuitName = this.validateIdentifier(circuitName, "circuit name");
     const lines: string[] = [
       `# ==============================================================================`,
       `# Aegis Quantum Defense Suite - Autonomous Quantum AI Model Exporter`,
-      `# Generated for IBM Qiskit runtime execution on physical QPUs`,
+      `# Generated as Qiskit source; execution below uses a local Aer simulator`,
       `# ==============================================================================`,
       `from qiskit import QuantumCircuit, transpile`,
       `from qiskit_aer import AerSimulator`,
       `import numpy as np`,
       ``,
       `# Initialize ${circuit.numQubits}-Qubit Quantum Register`,
-      `qc = QuantumCircuit(${circuit.numQubits}, ${circuit.numQubits}, name="${circuitName}")`,
+      `qc = QuantumCircuit(${circuit.numQubits}, ${circuit.numQubits}, name="${safeCircuitName}")`,
       ``,
     ];
 
@@ -57,6 +59,12 @@ export class CircuitExporter {
         case "Rz":
           lines.push(`qc.rz(${valStr}, ${inst.targets[0]})`);
           break;
+        case "Phase":
+          lines.push(`qc.p(${valStr}, ${inst.targets[0]})`);
+          break;
+        case "SWAP":
+          lines.push(`qc.swap(${inst.targets[0]}, ${inst.targets[1]})`);
+          break;
         case "CNOT":
           lines.push(`qc.cx(${inst.controls![0]}, ${inst.targets[0]})`);
           break;
@@ -66,6 +74,8 @@ export class CircuitExporter {
         case "CRy":
           lines.push(`qc.cry(${valStr}, ${inst.controls![0]}, ${inst.targets[0]})`);
           break;
+        default:
+          throw new Error(`Unsupported Qiskit gate: ${String(inst.type)}`);
       }
     }
 
@@ -90,9 +100,11 @@ export class CircuitExporter {
    * Export circuit to Xanadu PennyLane (Python)
    */
   static toPennyLane(circuit: QuantumCircuit, modelName: string = "Aegis_QNN"): string {
+    this.validateCircuit(circuit);
+    const safeModelName = this.validateIdentifier(modelName, "model name").toLowerCase();
     const lines: string[] = [
       `# ==============================================================================`,
-      `# Aegis Quantum Defense Suite - PennyLane QML Model Script`,
+      `# Aegis Quantum Defense Suite - PennyLane circuit export`,
       `# ==============================================================================`,
       `import pennylane as qml`,
       `from pennylane import numpy as np`,
@@ -100,7 +112,7 @@ export class CircuitExporter {
       `dev = qml.device("default.qubit", wires=${circuit.numQubits})`,
       ``,
       `@qml.qnode(dev)`,
-      `def ${modelName.toLowerCase()}_circuit(params, features):`,
+      `def ${safeModelName}_circuit(params, features):`,
     ];
 
     lines.push(`    # Quantum Circuit Execution Flow`);
@@ -121,6 +133,12 @@ export class CircuitExporter {
         case "Z":
           lines.push(`    qml.PauliZ(wires=${inst.targets[0]})`);
           break;
+        case "S":
+          lines.push(`    qml.S(wires=${inst.targets[0]})`);
+          break;
+        case "T":
+          lines.push(`    qml.T(wires=${inst.targets[0]})`);
+          break;
         case "Rx":
           lines.push(`    qml.RX(${valStr}, wires=${inst.targets[0]})`);
           break;
@@ -130,12 +148,23 @@ export class CircuitExporter {
         case "Rz":
           lines.push(`    qml.RZ(${valStr}, wires=${inst.targets[0]})`);
           break;
+        case "Phase":
+          lines.push(`    qml.PhaseShift(${valStr}, wires=${inst.targets[0]})`);
+          break;
+        case "CRy":
+          lines.push(`    qml.CRY(${valStr}, wires=[${inst.controls![0]}, ${inst.targets[0]}])`);
+          break;
+        case "SWAP":
+          lines.push(`    qml.SWAP(wires=[${inst.targets[0]}, ${inst.targets[1]}])`);
+          break;
         case "CNOT":
           lines.push(`    qml.CNOT(wires=[${inst.controls![0]}, ${inst.targets[0]}])`);
           break;
         case "CZ":
           lines.push(`    qml.CZ(wires=[${inst.controls![0]}, ${inst.targets[0]}])`);
           break;
+        default:
+          throw new Error(`Unsupported PennyLane gate: ${String(inst.type)}`);
       }
     }
 
@@ -163,5 +192,20 @@ export class CircuitExporter {
       instructions: circuit.instructions,
     };
     return JSON.stringify(payload, null, 2);
+  }
+  private static validateIdentifier(value: string, label: string): string {
+    const reserved = new Set(["class", "def", "return", "import", "from", "for", "while", "if", "else", "lambda", "pass", "global", "nonlocal", "try", "except", "finally", "with", "as", "assert", "break", "continue", "del", "elif", "raise", "yield", "async", "await", "True", "False", "None"]);
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value) || reserved.has(value)) throw new Error("Invalid Python-safe " + label + ".");
+    return value;
+  }
+  private static validateCircuit(circuit: QuantumCircuit): void {
+    if (!circuit || !Number.isInteger(circuit.numQubits) || circuit.numQubits < 1) throw new Error("A valid quantum circuit is required for export.");
+    for (const inst of circuit.instructions) {
+      if (!Array.isArray(inst.targets) || inst.targets.length < 1 || inst.targets.some(target => !Number.isInteger(target) || target < 0 || target >= circuit.numQubits)) throw new Error("Invalid target index in circuit instruction " + inst.id + ".");
+      if (inst.type === "SWAP" && inst.targets.length !== 2) throw new Error("SWAP requires exactly two targets: " + inst.id + ".");
+      const controlled = inst.type === "CNOT" || inst.type === "CZ" || inst.type === "CRy";
+      if (controlled && (!inst.controls || inst.controls.length !== 1 || !Number.isInteger(inst.controls[0]) || inst.controls[0] < 0 || inst.controls[0] >= circuit.numQubits || inst.controls[0] === inst.targets[0])) throw new Error("Invalid control index in circuit instruction " + inst.id + ".");
+      if ((inst.paramValue !== undefined && !Number.isFinite(inst.paramValue)) || (inst.paramName !== undefined && !circuit.parameters.has(inst.paramName))) throw new Error("Unresolved or non-finite parameter in circuit instruction " + inst.id + ".");
+    }
   }
 }

@@ -4,7 +4,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import dotenv from "dotenv";
 import { createServer } from "http";
-import { tokenMatches, isLoopbackAddress, parseAllowedOrigins } from "./server/security";
+import { isApiRequestAuthorized, isLoopbackAddress, parseAllowedOrigins } from "./server/security";
 import { Server } from "socket.io";
 import { ethers } from "ethers";
 import { FirewallManager, HoneypotEngine } from "./server/honeypot";
@@ -28,10 +28,11 @@ app.use(express.json({ limit: "256kb" }));
 // Local-only by default. When exposed behind a trusted gateway, the gateway must
 // inject AEGIS_API_TOKEN; do not ship this token to browser code.
 app.use("/api", (req, res, next) => {
-  if (IS_LOOPBACK_BIND && !API_TOKEN) return next();
   const authorization = req.header("authorization") || "";
   const candidate = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-  if (!tokenMatches(candidate, API_TOKEN)) return res.status(401).json({ error: "Unauthorized" });
+  if (!isApiRequestAuthorized(candidate, API_TOKEN, IS_LOOPBACK_BIND && !API_TOKEN)) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
   next();
 });
 
@@ -49,11 +50,10 @@ const io = new Server(httpServer, {
   },
 });
 io.use((socket, next) => {
-  if (IS_LOOPBACK_BIND && !API_TOKEN) return next();
   const header = socket.handshake.headers.authorization || "";
   const headerToken = header.startsWith("Bearer ") ? header.slice(7) : "";
   const authToken = typeof socket.handshake.auth?.token === "string" ? socket.handshake.auth.token : "";
-  if (tokenMatches(authToken || headerToken, API_TOKEN)) return next();
+  if (isApiRequestAuthorized(authToken || headerToken, API_TOKEN, IS_LOOPBACK_BIND && !API_TOKEN)) return next();
   next(new Error("Unauthorized"));
 });
 

@@ -7,6 +7,7 @@ import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
 import { CircuitExporter } from "../src/quantum-ai/exporters/circuitExporter";
 import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
 import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
+import { AegisVQC } from "../src/quantum-ai/models/AegisVQC";
 import { evaluateBpfFilter, isIpWhitelisted, WhitelistedIpEntry } from "../src/components/PacketFilterPanel";
 
 test("host firewall enforcement is disabled by default", async () => {
@@ -220,4 +221,18 @@ test("circuit exporters preserve S, T, SWAP, and controlled-RY gates", () => {
   assert.match(pennylane, /qml\.SWAP\(/);
   assert.match(pennylane, /qml\.CRY\(/);
   assert.match(qiskit, /not a physical QPU/i);
+});
+
+test("VQC one-qubit ring topology does not create a self-CNOT", () => {
+  const model = new AegisVQC({ numQubits: 1, layers: 1, topology: "ring" });
+  const circuit = model.buildCircuit([0.5]);
+  assert.equal(circuit.instructions.filter((instruction) => instruction.type === "CNOT").length, 0);
+});
+
+test("VQC rejects invalid configuration and feature inputs", () => {
+  assert.throws(() => new AegisVQC({ numQubits: 0 }), /1 to 14 qubits/i);
+  assert.throws(() => new AegisVQC({ learningRate: 0 }), /learning rate/i);
+  const model = new AegisVQC({ numQubits: 1, layers: 1 });
+  assert.throws(() => model.buildCircuit([]), /non-empty array/i);
+  assert.throws(() => model.buildCircuit([Number.POSITIVE_INFINITY]), /finite numbers/i);
 });

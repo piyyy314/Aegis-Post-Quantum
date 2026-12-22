@@ -41,7 +41,7 @@
   },
   "overrides": {
     "proxy-addr": "2.0.8",
-    "vite": "6.4.6",
+    "vite": "$vite",
     "body-parser": "1.20.6",
     "browserslist": "4.28.7",
     "engine.io": "6.6.13",

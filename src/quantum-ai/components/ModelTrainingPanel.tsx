@@ -252,15 +252,15 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
         {/* Qubits */}
         <div>
           <label className="block text-slate-400 mb-1">
-            Qubits: <b className="text-white">{numQubits} Wires</b> (Dim: 2^{numQubits} = {1 << numQubits})
+            Feature schema: <b className="text-white">{numQubits} Wires</b> (fixed to 4 inputs)
           </label>
           <input
             type="range"
-            min={2}
-            max={8}
+            min={4}
+            max={4}
             step={1}
             value={numQubits}
-            disabled={isTraining}
+            disabled={true}
             onChange={e => onChangeQubits(Number(e.target.value))}
             className="w-full accent-[#14f7ff] cursor-pointer"
           />

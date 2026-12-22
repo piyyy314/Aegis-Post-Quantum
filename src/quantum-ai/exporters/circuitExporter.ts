@@ -101,7 +101,7 @@ export class CircuitExporter {
    */
   static toPennyLane(circuit: QuantumCircuit, modelName: string = "Aegis_QNN"): string {
     this.validateCircuit(circuit);
-    const safeModelName = this.validateIdentifier(modelName, "model name").toLowerCase();
+    const safeModelName = this.validateIdentifier(modelName.toLowerCase(), "model name");
     const lines: string[] = [
       `# ==============================================================================`,
       `# Aegis Quantum Defense Suite - PennyLane circuit export`,
@@ -202,13 +202,16 @@ export class CircuitExporter {
   }
   private static validateCircuit(circuit: QuantumCircuit): void {
     if (!circuit || !Number.isInteger(circuit.numQubits) || circuit.numQubits < 1) throw new Error("A valid quantum circuit is required for export.");
+    const supported = new Set(["H", "X", "Y", "Z", "S", "T", "Rx", "Ry", "Rz", "Phase", "CNOT", "CZ", "SWAP", "CRy"]);
     for (const inst of circuit.instructions) {
+      if (!supported.has(inst.type)) throw new Error("Unsupported circuit instruction: " + String(inst.type));
       if (!Array.isArray(inst.targets) || inst.targets.length < 1 || inst.targets.some(target => !Number.isInteger(target) || target < 0 || target >= circuit.numQubits)) throw new Error("Invalid target index in circuit instruction " + inst.id + ".");
       if (inst.type === "SWAP" && (inst.targets.length !== 2 || inst.targets[0] === inst.targets[1])) throw new Error("SWAP requires two distinct targets: " + inst.id + ".");
+      if (inst.type !== "SWAP" && inst.targets.length !== 1) throw new Error("Single-target gates require exactly one target: " + inst.id + ".");
       const controlled = inst.type === "CNOT" || inst.type === "CZ" || inst.type === "CRy";
-      if (controlled && inst.targets.length !== 1) throw new Error("Controlled gates require exactly one target: " + inst.id + ".");
       if (controlled && (!inst.controls || inst.controls.length !== 1 || !Number.isInteger(inst.controls[0]) || inst.controls[0] < 0 || inst.controls[0] >= circuit.numQubits || inst.controls[0] === inst.targets[0])) throw new Error("Invalid control index in circuit instruction " + inst.id + ".");
-      if ((inst.paramValue !== undefined && !Number.isFinite(inst.paramValue)) || (inst.paramName !== undefined && !circuit.parameters.has(inst.paramName))) throw new Error("Unresolved or non-finite parameter in circuit instruction " + inst.id + ".");
+      if (!controlled && inst.controls && inst.controls.length) throw new Error("Unexpected control qubits in circuit instruction " + inst.id + ".");
+      if ((inst.paramValue !== undefined && !Number.isFinite(inst.paramValue)) || (inst.paramName !== undefined && (!circuit.parameters.has(inst.paramName) || !Number.isFinite(circuit.parameters.get(inst.paramName))))) throw new Error("Unresolved or non-finite parameter in circuit instruction " + inst.id + ".");
     }
   }
 }

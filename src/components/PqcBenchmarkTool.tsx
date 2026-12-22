@@ -322,7 +322,9 @@ export function PqcBenchmarkTool() {
   };
 
   // Static reference figures are not measurements produced by this application.
-  const activeItems = useMemo(() => BENCHMARK_DATA.filter(item => selectedIds.includes(item.id)), [selectedIds]);
+  // The checked-in performance figures have no verifiable measurement provenance.
+  // Keep algorithm selection metadata, but do not display or export unverified numbers.
+  const activeItems = useMemo<PqcBenchmarkItem[]>(() => [], []);
 
   // Live benchmarking is unavailable until real, independently validated PQC
   // implementations are connected. Never add random jitter to reference values.
@@ -434,11 +436,11 @@ export function PqcBenchmarkTool() {
                 <Zap className="w-4 h-4 text-[#14f7ff]" />
               </div>
               <h2 className="text-base font-mono font-bold text-white uppercase tracking-wider">
-                Lattice PQC Performance & Memory Benchmark Suite
+                PQC Algorithm Reference — Performance Data Withheld
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Benchmark execution latency, memory footprint, key sizes, and MTU network overhead between Post-Quantum Cryptography implementations.
+              Algorithm families and parameter-set context. No reproducible local performance measurements are currently available.
             </p>
           </div>
 
@@ -688,33 +690,29 @@ export function PqcBenchmarkTool() {
             <span>
               {metricCategory === "latency" && (
                 <>
-                  <b className="text-[#14f7ff]">Speed Insight: </b>
-                  ML-KEM (Kyber-768) executes a full key exchange roundtrip in only <b className="text-emerald-400">95.2 µs</b>, making it ~540x faster than classical RSA-2048 keypair generation (48,200 µs).
+    No verified local latency measurements are available. Performance depends on implementation, provider, hardware, parameters, and test methodology.
                 </>
               )}
               {metricCategory === "memory" && (
                 <>
-                  <b className="text-[#14f7ff]">Memory Overhead Tradeoff: </b>
-                  ML-DSA (Dilithium-3) signatures require <b className="text-amber-400">3,293 Bytes</b> (vs. 256 B in RSA), while Falcon-512 achieves tiny <b className="text-emerald-400">666 Byte</b> signatures at the cost of 36 KB working heap allocation.
+No verified local memory measurements are available. Standard parameter sizes must be cited from the relevant specification and kept separate from runtime memory measurements.
                 </>
               )}
               {metricCategory === "throughput" && (
                 <>
-                  <b className="text-[#14f7ff]">Throughput Scaling: </b>
-                  Kyber-768 achieves over <b className="text-emerald-400">10,500 operations/sec</b> on standard AVX2 cores, enabling line-rate TLS 1.3 encapsulation without hardware accelerator bottlenecks.
+No verified local throughput measurements are available. Do not infer performance from algorithm names or parameter sets.
                 </>
               )}
               {metricCategory === "mtu" && (
                 <>
-                  <b className="text-[#14f7ff]">Network Fragmentation: </b>
-                  Standard Ethernet MTU is 1,500 Bytes. Public keys/signatures exceeding this threshold (e.g. Dilithium-3 at 3.3 KB) trigger TCP segmenting or UDP packet drops in DNSSEC and VPN tunnels.
+No transport-fragmentation experiment is connected. Protocol behavior depends on framing, path MTU, transport, and implementation.
                 </>
               )}
             </span>
           </div>
 
           <span className="text-[10px] text-slate-500 shrink-0">
-            Source: NIST FIPS 203 / 204 Evaluation Benchmark Matrix
+            Performance measurement source: NOT CONFIGURED
           </span>
         </div>
       </div>
@@ -725,7 +723,7 @@ export function PqcBenchmarkTool() {
           <div className="flex items-center gap-2">
             <Cpu className="w-4 h-4 text-[#14f7ff]" />
             <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
-              Empirical Specifications Ledger ({activeItems.length} Algorithms Compared)
+              Algorithm Reference Index — no measured performance data ({activeItems.length} Algorithms Compared)
             </h3>
           </div>
           <span className="text-[10px] font-mono text-slate-400 uppercase">
@@ -829,7 +827,7 @@ export function PqcBenchmarkTool() {
             <span>Falcon vs SPHINCS+ Tradeoffs</span>
           </div>
           <p className="text-[11px] text-slate-400 font-sans leading-relaxed">
-            Falcon achieves the smallest signature (666 B) through Fast Fourier sampling, but requires floating-point hardware and 36 KB RAM. SPHINCS+ uses only hash functions (no lattice risk), but signatures are massive (~7.8 KB) and signing is slow (~124ms).
+            No implementation-specific performance comparison is available in this repository. Consult the relevant standard and independently reproduced benchmark reports before making deployment decisions.
           </p>
         </div>
       </div>

@@ -94,6 +94,7 @@ export function ThreatMonitor() {
   }, [currentScenario, selfHealingEnabled, countermeasuresArmed, deceptionTech]);
 
   const addLog = (comp: string, msg: string, lvl: LogEntry["level"], threatType?: "classical" | "quantum" | "system") => {
+    if (!msg.startsWith("[SIMULATION]")) msg = `[SIMULATION] ${msg}`;
     let resolvedType: "classical" | "quantum" | "system" = "system";
 
     if (threatType) {
@@ -183,7 +184,7 @@ export function ThreatMonitor() {
     setShieldHealth(100);
 
     addLog("AEGIS-IDS", `🔥 INTRUSION TRIGGERED: ${name}`, "CRITICAL");
-    addLog("ZERO-TRUST", "🛑 Perimeter alert level set to RED. Restricting inter-container routing.", "WARN");
+    addLog("ZERO-TRUST", "🛑 Simulation perimeter alert set to RED; no container routing is changed.", "WARN");
 
     if (type === "ZERO_DAY") {
       addLog("AEGIS-IDS", "🔍 Unrecognized zero-day stack payload incoming on Port 443.", "WARN");
@@ -235,7 +236,7 @@ export function ThreatMonitor() {
             <div className="border border-[#14f7ff]/20 bg-[#0a0f1d]/80 rounded-xl p-5 shadow-2xl backdrop-blur-md">
               <div className="flex items-center gap-2 mb-4">
                 <Settings2 className="w-5 h-5 text-[#14f7ff]" />
-                <h3 className="font-mono text-base font-semibold text-white uppercase tracking-wider">Aegis Core Defense Knobs</h3>
+                <h3 className="font-mono text-base font-semibold text-white uppercase tracking-wider">Simulation Controls</h3>
               </div>
 
               <div className="space-y-4">
@@ -243,12 +244,12 @@ export function ThreatMonitor() {
                 <div className="bg-[#0e162d] rounded-lg p-3 border border-[#14f7ff]/5">
                   <label className="block text-xs font-mono text-[#14f7ff] uppercase tracking-wider mb-2">Zero Trust Authorization Level</label>
                   <div className="grid grid-cols-3 gap-2">
-                    {["STANDARD", "STEALTH", "MAXIMUM"].map(level => (
+                    {["SIMULATION", "DEMO-STRICT", "DEMO-RELAXED"].map(level => (
                       <button
                         key={level}
                         onClick={() => {
                           setZeroTrustLevel(level);
-                          addLog("ZERO-TRUST", `Security clearance parameter changed to: ${level}`, "SECURE");
+                          addLog("ZERO-TRUST", `Simulation profile changed to: ${level}`, "SECURE");
                         }}
                         className={`font-mono text-[10px] py-1 px-1 rounded border transition-all cursor-pointer ${
                           zeroTrustLevel === level 
@@ -271,7 +272,7 @@ export function ThreatMonitor() {
                   <button 
                     onClick={() => {
                       setBreachDetectionActive(!breachDetectionActive);
-                      addLog("AEGIS-IDS", `Core IDS telemetry scan is now ${!breachDetectionActive ? "ENABLED" : "SUSPENDED"}`, !breachDetectionActive ? "INFO" : "WARN");
+                      addLog("AEGIS-IDS", `Simulated IDS messages are now ${!breachDetectionActive ? "ENABLED" : "SUSPENDED"}`, !breachDetectionActive ? "INFO" : "WARN");
                     }}
                     className={`py-1 px-3 rounded-md font-mono text-[10px] uppercase font-bold tracking-wider transition-all border cursor-pointer ${
                       breachDetectionActive 
@@ -292,7 +293,7 @@ export function ThreatMonitor() {
                   <button 
                     onClick={() => {
                       setSelfHealingEnabled(!selfHealingEnabled);
-                      addLog("SELF-HEAL", `Self healing configuration reset: ${!selfHealingEnabled ? "ACTIVE" : "INACTIVE"}`, !selfHealingEnabled ? "SECURE" : "WARN");
+                      addLog("SELF-HEAL", `Simulation recovery sequence setting: ${!selfHealingEnabled ? "ENABLED" : "DISABLED"}`, !selfHealingEnabled ? "SECURE" : "WARN");
                     }}
                     className={`py-1 px-3 rounded-md font-mono text-[10px] uppercase font-bold tracking-wider transition-all border cursor-pointer ${
                       selfHealingEnabled 
@@ -334,7 +335,7 @@ export function ThreatMonitor() {
                   <button 
                     onClick={() => {
                       setDeceptionTech(!deceptionTech);
-                      addLog("DECEPTION-ENG", `Interactive decoy routing ${!deceptionTech ? "LOADED" : "OFFLINE"}`, !deceptionTech ? "SECURE" : "WARN");
+                      addLog("DECEPTION-ENG", `Synthetic decoy event generation ${!deceptionTech ? "ENABLED" : "DISABLED"}`, !deceptionTech ? "SECURE" : "WARN");
                     }}
                     className={`py-1 px-3 rounded-md font-mono text-[10px] uppercase font-bold tracking-wider transition-all border cursor-pointer ${
                       deceptionTech 

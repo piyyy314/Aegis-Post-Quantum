@@ -90,7 +90,7 @@ export class AegisQGAN {
     this.validateFeatures(x);
     let logit = this.discBias;
     for (let i = 0; i < this.numQubits; i++) {
-      const val = (x[i % x.length] ?? 0) / Math.PI; // normalize to [-1, 1]
+      const val = (x[i]) / Math.PI; // normalize to [-1, 1]
       logit += val * this.discWeights[i];
     }
     return 1 / (1 + Math.exp(-Math.max(-10, Math.min(10, logit))));

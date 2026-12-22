@@ -37,7 +37,7 @@ export class AegisQRC {
     }
 
     // Initialize transverse fields h_i
-    this.transverseFields = Array.from({ length: numQubits }, () => (Math.random() - 0.5) * 2.0);
+    this.transverseFields = Array.from({ length: numQubits }, (_, index) => Math.cos((index + 1) * 0.61803398875));
   }
 
   /**

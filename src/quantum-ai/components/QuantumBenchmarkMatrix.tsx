@@ -1,7 +1,6 @@
 /**
- * Quantum AI Models Comparative Benchmark Matrix
- * Compares all 5 custom quantum architectures side-by-side across
- * accuracy, circuit depth, quantum kernel rank, and cryptanalysis defense effectiveness.
+ * Educational classical-simulator inventory. No quantum hardware or validated
+ * cryptanalysis benchmark is connected to this view.
  */
 
 import React from "react";
@@ -31,17 +30,17 @@ export const QuantumBenchmarkMatrix: React.FC<QuantumBenchmarkMatrixProps> = ({
           <div className="flex items-center gap-2">
             <Award className="w-4 h-4 text-[#14f7ff]" />
             <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
-              Autonomous Quantum AI Model Benchmark Suite
+              Quantum Model Simulation Inventory
             </h3>
           </div>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            Empirical evaluation of our 5 proprietary quantum architectures against zero-day cryptographic threats.
+            Classical statevector simulations only. No measured accuracy, hardware execution, or cryptanalysis validation is available.
           </p>
         </div>
 
         <button
           onClick={onRunBenchmarkSweep}
-          disabled={isBenchmarking}
+          disabled={true}
           className="bg-[#14f7ff]/15 hover:bg-[#14f7ff]/25 border border-[#14f7ff]/50 text-[#14f7ff] font-mono text-xs py-1.5 px-3.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 font-bold"
         >
           {isBenchmarking ? (
@@ -50,7 +49,7 @@ export const QuantumBenchmarkMatrix: React.FC<QuantumBenchmarkMatrixProps> = ({
             </>
           ) : (
             <>
-              <Zap className="w-3.5 h-3.5" /> Run Automated Benchmark Sweep
+              <Zap className="w-3.5 h-3.5" /> Benchmark unavailable
             </>
           )}
         </button>
@@ -62,12 +61,12 @@ export const QuantumBenchmarkMatrix: React.FC<QuantumBenchmarkMatrixProps> = ({
           <thead>
             <tr className="border-b border-white/10 bg-[#070b1a] text-slate-400 text-[10px] uppercase">
               <th className="p-3">Model Architecture</th>
-              <th className="p-3">Classification Accuracy</th>
+              <th className="p-3">Measured Accuracy</th>
               <th className="p-3">Circuit Depth</th>
               <th className="p-3">Parameters</th>
-              <th className="p-3">Mean Entropy</th>
-              <th className="p-3">Advantage Ratio</th>
-              <th className="p-3">PQC Target</th>
+              <th className="p-3">Entropy</th>
+              <th className="p-3">Evidence Status</th>
+              <th className="p-3">Cryptanalysis Validation</th>
               <th className="p-3 text-right">Action</th>
             </tr>
           </thead>
@@ -93,27 +92,12 @@ export const QuantumBenchmarkMatrix: React.FC<QuantumBenchmarkMatrixProps> = ({
                     </div>
                   </td>
 
-                  <td className="p-3">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-emerald-400">{row.accuracy.toFixed(1)}%</span>
-                      <div className="w-12 h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-emerald-400"
-                          style={{ width: `${row.accuracy}%` }}
-                        />
-                      </div>
-                    </div>
-                  </td>
-
-                  <td className="p-3 text-slate-300">{row.circuitDepth} layers</td>
-                  <td className="p-3 text-slate-300">{row.parameterCount} θ params</td>
-                  <td className="p-3 text-purple-300">{row.meanEntanglementEntropy.toFixed(3)} bits</td>
-                  <td className="p-3">
-                    <span className="bg-[#14f7ff]/10 text-[#14f7ff] border border-[#14f7ff]/20 px-2 py-0.5 rounded text-[10px] font-bold">
-                      {row.classicalFlopsEquivalent}
-                    </span>
-                  </td>
-                  <td className="p-3 text-slate-300 text-[10px]">{row.cryptanalysisResistance}</td>
+                  <td className="p-3 text-amber-300">{row.accuracy === undefined ? "NOT MEASURED" : `${row.accuracy.toFixed(1)}%`}</td>
+                  <td className="p-3 text-slate-300">{row.circuitDepth === undefined ? "N/A" : `${row.circuitDepth} layers`}</td>
+                  <td className="p-3 text-slate-300">{row.parameterCount === undefined ? "N/A" : `${row.parameterCount} params`}</td>
+                  <td className="p-3 text-purple-300">{row.meanEntanglementEntropy === undefined ? "NOT MEASURED" : `${row.meanEntanglementEntropy.toFixed(3)} bits`}</td>
+                  <td className="p-3 text-amber-300">{row.measurementStatus}</td>
+                  <td className="p-3 text-slate-300 text-[10px]">{row.cryptanalysisResistance || "NOT ASSESSED"}</td>
 
                   <td className="p-3 text-right">
                     <button
@@ -138,28 +122,28 @@ export const QuantumBenchmarkMatrix: React.FC<QuantumBenchmarkMatrixProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-[10.5px]">
         <div className="bg-[#030712] p-3 rounded-lg border border-white/5 space-y-1">
           <span className="text-[#14f7ff] font-bold block uppercase text-[10px]">
-            Hilbert Space Expansion
+Classical Statevector Space
           </span>
           <p className="text-slate-400 leading-relaxed font-sans text-xs">
-            N qubits span a 2^N dimensional complex Hilbert vector space. Classical networks scale quadratically O(D^2), whereas quantum kernels operate directly in exponentially large feature spaces.
+            The simulator stores 2^N complex amplitudes in classical memory. This is a classical numerical simulation, not a QPU execution or demonstrated quantum speedup.
           </p>
         </div>
 
         <div className="bg-[#030712] p-3 rounded-lg border border-white/5 space-y-1">
           <span className="text-emerald-400 font-bold block uppercase text-[10px]">
-            Parameter-Shift Gradients
+Gradient Calculation
           </span>
           <p className="text-slate-400 leading-relaxed font-sans text-xs">
-            Unlike numerical finite differences which accumulate discretization errors, the Parameter-Shift Rule derives exact analytical gradients via quantum expectation shifts without approximation.
+            Parameter-shift calculations are evaluated by the local statevector simulator. Their output does not establish hardware performance or model generalization.
           </p>
         </div>
 
         <div className="bg-[#030712] p-3 rounded-lg border border-white/5 space-y-1">
           <span className="text-purple-400 font-bold block uppercase text-[10px]">
-            Quantum Entanglement Security
+Correlation Diagnostics
           </span>
           <p className="text-slate-400 leading-relaxed font-sans text-xs">
-            Non-local multi-qubit correlations (measured via Von Neumann entropy) create non-classical decision boundaries capable of detecting sophisticated side-channel and lattice tampering attacks.
+            Entropy and correlation values describe simulated states. They are not validated security controls and do not demonstrate detection of real attacks.
           </p>
         </div>
       </div>

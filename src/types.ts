@@ -107,6 +107,8 @@ export interface HoneypotLogEntry {
   command?: string;
   blocked: boolean;
   firewallRule?: string;
+  provenance?: "OBSERVED_CONNECTION" | "SIMULATION";
+  enforcementScope?: "APPLICATION_LEDGER_ONLY" | "NONE";
   severity: "INFO" | "WARN" | "CRITICAL";
 }
 
@@ -132,6 +134,8 @@ export interface HoneypotStatus {
   totalCredentialsHarvested: number;
   totalMaliciousCommands: number;
   bannedIpsCount: number;
+  applicationBlockLedgerCount?: number;
+  hostFirewallEnforced?: boolean;
   autoBlockEnabled: boolean;
 }
 
@@ -163,7 +167,7 @@ export interface InspectedPacket {
       trapName: string;
       credentialsCaptured?: { username?: string; password?: string };
       commandInjected?: string;
-      firewallAction: "BLOCKED_IPTABLES" | "HONEYPOT_DECOY_CAPTURED" | "NOMINAL";
+      firewallAction: "SIMULATED_BLOCK" | "HONEYPOT_DECOY_CAPTURED" | "NOMINAL";
       mitreAttackTactic: string;
     };
   };

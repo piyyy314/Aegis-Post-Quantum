@@ -32,7 +32,14 @@ export class QuantumState {
       if (amplitudes.length !== this.dim) {
         throw new Error(`Amplitudes array length (${amplitudes.length}) must match 2^${numQubits} = ${this.dim}`);
       }
+      if (amplitudes.some((c) => !Number.isFinite(c.r) || !Number.isFinite(c.i))) {
+        throw new Error("QuantumState amplitudes must contain only finite real and imaginary values.");
+      }
       this.amplitudes = amplitudes.map(c => new Complex(c.r, c.i));
+      const normSquared = this.amplitudes.reduce((sum, amplitude) => sum + amplitude.magnitudeSquared(), 0);
+      if (!Number.isFinite(normSquared) || Math.abs(normSquared - 1) > 1e-8) {
+        throw new Error("QuantumState amplitudes must be normalized to unit length. Call normalize() explicitly before construction.");
+      }
     } else {
       // Default to ground state |0...0>
       this.amplitudes = Array.from({ length: this.dim }, (_, i) =>
@@ -284,7 +291,7 @@ export class QuantumState {
     const rho01 = rho[0][1];
 
     const x = 2 * rho01.r;
-    const y = 2 * rho01.i;
+    const y = -2 * rho01.i;
     const z = rho00 - rho11;
 
     // Radius / Purity
@@ -344,16 +351,32 @@ export class QuantumState {
    * Injects depolarizing noise channel onto qubit k with error rate p
    */
   applyDepolarizingNoise(qubit: number, errorRate: number): void {
+    if (!Number.isFinite(errorRate) || errorRate < 0 || errorRate > 1) {
+      throw new Error("Noise errorRate must be a finite number in [0, 1].");
+    }
     if (errorRate <= 0) return;
     if (Math.random() < errorRate) {
       const pick = Math.random();
-      if (pick < 0.333) {
+      if (pick < 1 / 3) {
         this.applyGate(QuantumGates.PauliX(), qubit);
-      } else if (pick < 0.666) {
+      } else if (pick < 2 / 3) {
         this.applyGate(QuantumGates.PauliY(), qubit);
       } else {
         this.applyGate(QuantumGates.PauliZ(), qubit);
       }
+    }
+  }
+
+  /**
+   * Quantum trajectory for phase damping: apply Z with probability p/2.
+   * Averaging trajectories yields rho01 -> (1-p) * rho01.
+   */
+  applyPhaseDampingNoise(qubit: number, errorRate: number): void {
+    if (!Number.isFinite(errorRate) || errorRate < 0 || errorRate > 1) {
+      throw new Error("Noise errorRate must be a finite number in [0, 1].");
+    }
+    if (Math.random() < errorRate / 2) {
+      this.applyGate(QuantumGates.PauliZ(), qubit);
     }
   }
 }

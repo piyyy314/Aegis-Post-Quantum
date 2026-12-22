@@ -36,16 +36,16 @@ export function HoneypotFirewall() {
   const [logs, setLogs] = useState<HoneypotLogEntry[]>([]);
   const [firewallRules, setFirewallRules] = useState<FirewallRule[]>([]);
   const [status, setStatus] = useState<HoneypotStatus>({
-    sshOnline: true,
+    sshOnline: false,
     sshPort: 2222,
-    telnetOnline: true,
+    telnetOnline: false,
     telnetPort: 2323,
-    webTrapsOnline: true,
+    webTrapsOnline: false,
     totalConnectionsCaught: 0,
     totalCredentialsHarvested: 0,
     totalMaliciousCommands: 0,
     bannedIpsCount: 0,
-    autoBlockEnabled: true
+    autoBlockEnabled: false
   });
   const [loading, setLoading] = useState(false);
   const [filterService, setFilterService] = useState<string>("ALL");
@@ -58,7 +58,7 @@ export function HoneypotFirewall() {
       ...p,
       id: `bpf_${idx + 1}`,
       createdAt: now,
-      matchedCount: Math.floor(Math.random() * 40) + 12,
+      matchedCount: 0,
     }));
   });
 
@@ -109,7 +109,7 @@ export function HoneypotFirewall() {
   useEffect(() => {
     fetchData();
 
-    // Setup Socket.IO listener for live honeypot intercepts & firewall drops
+    // Setup Socket.IO listener for honeypot observations and application-ledger updates
     const socket: Socket = io();
 
     socket.on("honeypot_log", (entry: HoneypotLogEntry) => {
@@ -122,22 +122,22 @@ export function HoneypotFirewall() {
       }));
     });
 
-    socket.on("firewall_blocked", (rule: FirewallRule) => {
+    socket.on("application_block_ledger_updated", (rule: FirewallRule) => {
       setFirewallRules((prev) => [rule, ...prev.filter((r) => r.ip !== rule.ip)]);
-      setStatus((prev) => ({ ...prev, bannedIpsCount: prev.bannedIpsCount + 1 }));
-      showToast(`🔥 Firewall Block Enforced on ${rule.ip} via ${rule.firewallTool.toUpperCase()}`, "warn");
+      setStatus((prev) => ({ ...prev, bannedIpsCount: 0, applicationBlockLedgerCount: (prev.applicationBlockLedgerCount || 0) + 1 }));
+      showToast(`Application block ledger updated for ${rule.ip}; host firewall unchanged.`, "warn");
     });
 
-    socket.on("firewall_unbanned", (data: { ip: string }) => {
+    socket.on("application_block_ledger_removed", (data: { ip: string }) => {
       setFirewallRules((prev) => prev.filter((r) => r.ip !== data.ip));
-      setStatus((prev) => ({ ...prev, bannedIpsCount: Math.max(0, prev.bannedIpsCount - 1) }));
+      setStatus((prev) => ({ ...prev, bannedIpsCount: 0, applicationBlockLedgerCount: Math.max(0, (prev.applicationBlockLedgerCount || 0) - 1) }));
       showToast(`Rule revoked for IP ${data.ip}`, "success");
     });
 
-    socket.on("firewall_rules_cleared", () => {
+    socket.on("application_block_ledger_cleared", () => {
       setFirewallRules([]);
-      setStatus((prev) => ({ ...prev, bannedIpsCount: 0 }));
-      showToast("All firewall rules cleared", "success");
+      setStatus((prev) => ({ ...prev, bannedIpsCount: 0, applicationBlockLedgerCount: 0 }));
+      showToast("Application block ledger cleared; host firewall unchanged.", "success");
     });
 
     return () => {
@@ -163,11 +163,11 @@ export function HoneypotFirewall() {
       });
 
       const data = await res.json();
-      if (data.success && data.rule) {
+      if (data.recorded && data.rule) {
         setFirewallRules((prev) => [data.rule, ...prev.filter((r) => r.ip !== data.rule.ip)]);
         setCustomIp("");
         setCustomReason("");
-        showToast(`Rule enforced: ${data.rule.commandExecuted}`, "success");
+        showToast("Recorded in the application ledger only; no host firewall rule was installed.", "warn");
       }
     } catch (err: any) {
       showToast(`Failed to ban IP: ${err.message}`, "error");
@@ -189,9 +189,9 @@ export function HoneypotFirewall() {
         })
       });
       const data = await res.json();
-      if (data.success && data.rule) {
+      if (data.recorded && data.rule) {
         setFirewallRules((prev) => [data.rule, ...prev.filter((r) => r.ip !== data.rule.ip)]);
-        showToast(`Rule enforced: ${data.rule.commandExecuted}`, "success");
+        showToast("Recorded in the application ledger only; no host firewall rule was installed.", "warn");
       }
     } catch (err: any) {
       showToast(`Failed to block IP: ${err.message}`, "error");
@@ -209,7 +209,7 @@ export function HoneypotFirewall() {
       const data = await res.json();
       if (data.success) {
         setFirewallRules((prev) => prev.filter((r) => r.ip !== ip));
-        showToast(`Unbanned ${ip} and cleared firewall rules`, "success");
+        showToast(`Removed ${ip} from the application ledger; no host firewall rule was changed.`, "success");
       }
     } catch (err: any) {
       showToast(`Failed to unban IP: ${err.message}`, "error");
@@ -222,29 +222,15 @@ export function HoneypotFirewall() {
     try {
       await fetch("/api/firewall/clear-all", { method: "POST" });
       setFirewallRules([]);
-      showToast("All firewall rules successfully flushed", "success");
+      showToast("Application block ledger cleared; host firewall unchanged.", "success");
     } catch (err: any) {
       showToast("Failed to clear rules", "error");
     }
   };
 
-  // Toggle Auto-Block
-  const handleToggleAutoBlock = async () => {
-    const nextState = !status.autoBlockEnabled;
-    try {
-      const res = await fetch("/api/firewall/toggle-autoblock", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: nextState })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setStatus((prev) => ({ ...prev, autoBlockEnabled: data.autoBlock }));
-        showToast(`Auto-firewall enforcement ${data.autoBlock ? "ENABLED" : "DISABLED"}`, "success");
-      }
-    } catch (err) {
-      showToast("Failed to toggle auto-block", "error");
-    }
+  // Host auto-block is intentionally disabled until a privileged adapter is reviewed.
+  const handleToggleAutoBlock = () => {
+    showToast("Host auto-block is disabled. No privileged firewall adapter is configured.", "warn");
   };
 
   // Trigger Simulation Scenario
@@ -264,7 +250,7 @@ export function HoneypotFirewall() {
       if (data.success && data.log) {
         setLogs((prev) => [data.log, ...prev.filter((l) => l.id !== data.log.id)]);
         if (data.status) setStatus(data.status);
-        showToast(`Simulated ${type.toUpperCase()} intrusion intercepted and blocked!`, "success");
+        showToast(`SIMULATION: ${type.toUpperCase()} event recorded. No live intrusion or host firewall action occurred.`, "warn");
       }
     } catch (err: any) {
       showToast(`Simulation failed: ${err.message}`, "error");
@@ -428,21 +414,22 @@ export function HoneypotFirewall() {
                 <ShieldAlert className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-white font-bold text-xs uppercase tracking-wider">System Firewall (IPS)</h4>
-                <p className="text-[10px] text-slate-400">iptables / ufw Enforcement</p>
+                <h4 className="text-white font-bold text-xs uppercase tracking-wider">Application Block Ledger</h4>
+                <p className="text-[10px] text-slate-400">In-memory application records only; no host firewall adapter</p>
               </div>
             </div>
             <span className="bg-red-950/80 text-red-400 border border-red-700/50 px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider">
-              {firewallRules.length} Banned IPs
+              {firewallRules.length} Ledger Entries
             </span>
           </div>
           <div className="mt-3 pt-3 border-t border-white/5 flex justify-between items-center text-[10px] text-slate-300">
             <span className="flex items-center gap-1">
               <Flame className="w-3 h-3 text-red-400" />
-              Auto-Block: {status.autoBlockEnabled ? "ON" : "OFF"}
+              Host auto-block: DISABLED
             </span>
             <button
               onClick={handleToggleAutoBlock}
+              disabled={true}
               className="text-[#14f7ff] hover:underline cursor-pointer font-bold uppercase"
             >
               Toggle
@@ -521,7 +508,7 @@ export function HoneypotFirewall() {
             }`}
           >
             <Shield className="w-3.5 h-3.5" />
-            Active Firewall Rules ({firewallRules.length})
+            Application Block Ledger ({firewallRules.length})
           </button>
 
           <button
@@ -665,7 +652,7 @@ export function HoneypotFirewall() {
                       {log.blocked ? (
                         <span className="bg-red-950/80 text-red-400 border border-red-800 px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
                           <Flame className="w-2.5 h-2.5 text-red-400" />
-                          IPTABLES BLOCKED
+                          APPLICATION LEDGER ONLY
                         </span>
                       ) : (
                         <span className="bg-amber-950/80 text-amber-400 border border-amber-800 px-2 py-0.5 rounded text-[9px] font-bold uppercase">
@@ -689,12 +676,12 @@ export function HoneypotFirewall() {
                       )}
                     </div>
 
-                    {/* Harvested credentials if any */}
+                    {/* Unverified credential-like strings observed */}
                     {log.credentials && (
                       <div className="bg-amber-950/20 border border-amber-500/20 rounded p-2 text-[10.5px] flex items-center gap-3">
                         <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                         <span>
-                          Harvested Credentials: Username:{" "}
+                          Credential strings observed (unverified): Username:{" "}
                           <b className="text-white bg-black/40 px-1.5 py-0.5 rounded text-amber-300">
                             {log.credentials.username || "N/A"}
                           </b>{" "}
@@ -734,7 +721,7 @@ export function HoneypotFirewall() {
                         className="text-[9.5px] bg-red-950/40 hover:bg-red-950/80 border border-red-800/60 text-red-300 px-2.5 py-1 rounded uppercase font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
                       >
                         <ShieldAlert className="w-3 h-3 text-red-400" />
-                        Block IP via iptables
+                        Record app-level block
                       </button>
                     ) : (
                       <button
@@ -761,16 +748,16 @@ export function HoneypotFirewall() {
             <div className="flex items-center gap-2 mb-3 border-b border-white/5 pb-2">
               <ShieldAlert className="w-4 h-4 text-red-400" />
               <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
-                Manual System Firewall Enforcement (iptables / ufw)
+                Record Application Block Request
               </h3>
             </div>
             <p className="text-[11px] text-slate-400 mb-4">
-              Execute low-level system firewall commands to immediately drop packets from malicious hosts or subnets.
+              This creates an in-memory application ledger entry only. It does not execute iptables, ufw, or routing commands and does not block host traffic.
             </p>
 
             <form onSubmit={handleManualBan} className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-4">
-                <label className="block text-[9.5px] text-slate-400 uppercase tracking-wider mb-1">Target IPv4 Address</label>
+                <label className="block text-[9.5px] text-slate-400 uppercase tracking-wider mb-1">Target IP Address</label>
                 <input
                   type="text"
                   placeholder="e.g. 198.51.100.44"
@@ -793,15 +780,15 @@ export function HoneypotFirewall() {
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[9.5px] text-slate-400 uppercase tracking-wider mb-1">Firewall Tool</label>
+                <label className="block text-[9.5px] text-slate-400 uppercase tracking-wider mb-1">Requested Adapter (not executed)</label>
                 <select
                   value={customTool}
                   onChange={(e) => setCustomTool(e.target.value as any)}
                   className="w-full bg-[#050811] border border-white/10 focus:border-[#14f7ff] rounded p-2 text-white font-mono text-xs outline-none cursor-pointer"
                 >
-                  <option value="iptables">iptables (-I INPUT -j DROP)</option>
-                  <option value="ufw">ufw (deny from)</option>
-                  <option value="ip-route">ip route (blackhole)</option>
+                  <option value="iptables">iptables (not executed)</option>
+                  <option value="ufw">ufw (not executed)</option>
+                  <option value="ip-route">ip route (not executed)</option>
                 </select>
               </div>
 
@@ -812,7 +799,7 @@ export function HoneypotFirewall() {
                   className="w-full py-2 bg-red-600/20 hover:bg-red-600/40 border border-red-500/50 hover:border-red-500 text-red-300 font-bold uppercase rounded text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Flame className="w-3.5 h-3.5 text-red-400" />
-                  {banLoading ? "Enforcing..." : "Execute Ban"}
+                  {banLoading ? "Enforcing..." : "Record Ledger Entry"}
                 </button>
               </div>
             </form>
@@ -824,9 +811,9 @@ export function HoneypotFirewall() {
               <div>
                 <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  Active Firewall Rule Ledger ({firewallRules.length})
+                  Application Block Ledger ({firewallRules.length})
                 </h3>
-                <p className="text-[10.5px] text-slate-400">All inbound packets matching these addresses are immediately destroyed.</p>
+                <p className="text-[10.5px] text-slate-400">Entries are application-level records only; host packets are not dropped.</p>
               </div>
 
               {firewallRules.length > 0 && (
@@ -835,7 +822,7 @@ export function HoneypotFirewall() {
                   className="flex items-center gap-1.5 bg-red-950/40 hover:bg-red-950/80 border border-red-800 text-red-400 px-3 py-1 rounded text-[10.5px] font-bold uppercase transition-all cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Flush All Rules
+                  Clear Ledger
                 </button>
               )}
             </div>
@@ -843,8 +830,8 @@ export function HoneypotFirewall() {
             {firewallRules.length === 0 ? (
               <div className="bg-[#070b18] border border-white/5 rounded-lg p-8 text-center">
                 <ShieldCheck className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
-                <p className="text-slate-300 font-bold">Firewall filter tables are currently clean.</p>
-                <p className="text-slate-500 text-[11px] mt-1">No IP addresses currently restricted.</p>
+                <p className="text-slate-300 font-bold">Application block ledger is empty.</p>
+                <p className="text-slate-500 text-[11px] mt-1">No application ledger entries are recorded.</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -853,9 +840,9 @@ export function HoneypotFirewall() {
                     <tr className="border-b border-white/10 text-slate-400 uppercase text-[9.5px]">
                       <th className="py-2.5 px-3">Target IPv4</th>
                       <th className="py-2.5 px-3">Trigger Reason</th>
-                      <th className="py-2.5 px-3">System Firewall Command</th>
-                      <th className="py-2.5 px-3">Enforcement</th>
-                      <th className="py-2.5 px-3">Dropped</th>
+                      <th className="py-2.5 px-3">Command Status</th>
+                      <th className="py-2.5 px-3">Host Enforcement</th>
+                      <th className="py-2.5 px-3">Host Packets Dropped</th>
                       <th className="py-2.5 px-3">Timestamp</th>
                       <th className="py-2.5 px-3 text-right">Action</th>
                     </tr>
@@ -883,7 +870,7 @@ export function HoneypotFirewall() {
                                 : "bg-blue-950 text-[#14f7ff] border-blue-800"
                             }`}
                           >
-                            {rule.executionStatus === "EXECUTED" ? "KERNEL DROP" : "CONTAINER ENFORCED"}
+                            {rule.executionStatus === "NOT_ENFORCED" ? "NOT ENFORCED" : "REVIEW REQUIRED"}
                           </span>
                         </td>
                         <td className="py-2.5 px-3 font-bold text-amber-400">{rule.packetsDropped} pkts</td>
@@ -935,7 +922,7 @@ export function HoneypotFirewall() {
                     </span>
                   </div>
                   <p className="text-[10.5px] text-slate-400 font-sans leading-relaxed">
-                    Emulates an automated dictionary attacker running Hydra against the fake OpenSSH 8.4p1 daemon, triggering authentication traps and executing an <code className="text-red-400">iptables DROP</code> rule.
+                    Generates a synthetic SSH intrusion scenario for UI testing. It does not perform live network capture, launch an attacker, or modify the host firewall.
                   </p>
                 </div>
                 <button

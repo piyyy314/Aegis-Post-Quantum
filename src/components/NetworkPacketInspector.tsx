@@ -37,7 +37,7 @@ interface NetworkPacketInspectorProps {
   onFirewallBlock?: (ip: string, reason: string) => void;
 }
 
-// Helper: generate authentic 16-byte aligned Hex dump with ASCII column
+// Helper: format synthetic 16-byte-aligned hex fixtures with an ASCII column
 function formatHexDump(hexString: string): { offset: string; hexLeft: string; hexRight: string; ascii: string }[] {
   // Ensure even length hex
   const cleanHex = hexString.replace(/[^0-9a-fA-F]/g, "");

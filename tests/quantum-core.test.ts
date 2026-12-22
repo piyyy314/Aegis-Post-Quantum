@@ -6,6 +6,7 @@ import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
 import { isValidIp, sanitizeIp, FirewallManager } from "../server/honeypot";
 import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
 import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
+import { AegisVQC } from "../src/quantum-ai/models/AegisVQC";
 import { CircuitExporter } from "../src/quantum-ai/exporters/circuitExporter";
 
 test("Bloch Y coordinate is positive for |+i>", () => {
@@ -135,4 +136,17 @@ test("circuit exporters reject unsafe Python identifiers and unsupported gates",
   unsupported.instructions.push({ id: "bad", type: "UNKNOWN" as any, targets: [0] });
   assert.throws(() => CircuitExporter.toQiskit(unsupported), /Unsupported Qiskit gate/);
   assert.throws(() => CircuitExporter.toPennyLane(unsupported), /Unsupported PennyLane gate/);
+});
+test("VQC rejects invalid hyperparameters and feature vectors", () => {
+  assert.throws(() => new AegisVQC({ numQubits: 0 }), /qubit count/);
+  assert.throws(() => new AegisVQC({ noiseRate: 1.5 }), /noise rate/);
+  const model = new AegisVQC({ numQubits: 2, layers: 1 });
+  assert.throws(() => model.buildCircuit([0.1]), /exactly 2 finite values/);
+});
+
+test("one-qubit VQC ring topology does not create a self-controlled CNOT", () => {
+  const model = new AegisVQC({ numQubits: 1, layers: 1, topology: "ring" });
+  const circuit = model.buildCircuit([0.2]);
+  assert.equal(circuit.instructions.some(inst => inst.type === "CNOT" && inst.controls?.[0] === inst.targets[0]), false);
+  assert.ok(Number.isFinite(model.forward([0.2]).expectation));
 });

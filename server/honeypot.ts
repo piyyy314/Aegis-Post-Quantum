@@ -486,7 +486,7 @@ export class HoneypotEngine {
 
             // Auto-firewall block
             let ruleInfo = "NOT ENFORCED — no host firewall action attempted";
-            let ruleStatus: HoneypotLogEntry["executionStatus"] = "NOT_ENFORCED";
+      let ruleStatus: HoneypotLogEntry["executionStatus"] = "NOT_ENFORCED";
             if (this.firewall.isAutoBlockEnabled() && cleanIp !== "127.0.0.1") {
               const rule = await this.firewall.blockIp(
                 cleanIp,
@@ -771,7 +771,6 @@ export class HoneypotEngine {
       // Do not trust client-supplied X-Forwarded-For for security decisions.
       // Configure an explicit trusted-proxy chain before using forwarded addresses.
       const clientIp = req.socket.remoteAddress || "127.0.0.1";
-      const cleanIp = clientIp.replace(/^::ffff:/, "").trim();
       const cleanIp = clientIp.replace(/^::ffff:/, "").trim();
 
       console.log(`[🪤 WEB HONEYPOT TRAP] ${req.method} ${req.path} probed by ${cleanIp}`);

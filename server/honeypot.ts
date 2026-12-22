@@ -30,7 +30,7 @@ export interface HoneypotLogEntry {
   command?: string;
   blocked: boolean;
   source?: "LIVE" | "SIMULATION";
-  executionStatus?: "EXECUTED" | "NOT_ENFORCED" | "SIMULATED";
+  executionStatus?: "EXECUTED" | "NOT_ENFORCED" | "SIMULATED" | "CONTAINER_ENFORCED" | "ACTIVE";
   firewallRule?: string;
   severity: "INFO" | "WARN" | "CRITICAL";
 }

@@ -152,7 +152,18 @@ export class AegisQSVM {
   }
 
   private validateFeatures(features: number[]): void {
-    if (!Array.isArray(features) || features.length === 0 || features.some(value => !Number.isFinite(value))) throw new Error("Feature vectors must be non-empty arrays of finite numbers.");
+    if (!Array.isArray(features) || features.length !== this.numQubits || features.some(value => !Number.isFinite(value))) {
+      throw new Error(`Feature vectors must contain exactly ${this.numQubits} finite values.`);
+    }
+  }
+
+  getDualVariables(): number[] {
+    return [...this.alpha];
+  }
+
+  getDualConstraintResidual(): number {
+    if (!this.trainSamples.length || this.alpha.length !== this.trainSamples.length) return 0;
+    return this.alpha.reduce((sum, value, index) => sum + value * (this.trainSamples[index].label === 1 ? 1 : -1), 0);
   }
 
   private validateDataset(dataset: QuantumDatasetSample[]): void {
@@ -167,6 +178,8 @@ export class AegisQSVM {
    * Continuous decision value: f(x) = sum_i alpha_i y_i K(x_i, x) + b
    */
   decisionFunction(x: number[]): number {
+    this.validateFeatures(x);
+    if (!this.trainSamples.length) throw new Error("QSVM must be trained before prediction.");
     let sum = this.bias;
     const y = this.trainSamples.map(s => (s.label === 1 ? 1 : -1));
 

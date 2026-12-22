@@ -6,6 +6,7 @@ import { QuantumState } from "../src/quantum-ai/core/QuantumState";
 import { QuantumCircuit } from "../src/quantum-ai/core/QuantumCircuit";
 import { AegisVQE } from "../src/quantum-ai/models/AegisVQE";
 import { AegisQSVM } from "../src/quantum-ai/models/AegisQSVM";
+import { evaluateBpfFilter, isIpWhitelisted, WhitelistedIpEntry } from "../src/components/PacketFilterPanel";
 
 test("host firewall enforcement is disabled by default", async () => {
   const firewall = new FirewallManager();
@@ -166,4 +167,41 @@ test("QSVM inference does not claim calibrated confidence or quantum advantage",
   const result = model.predict([0.25]);
   assert.equal(result.confidenceIsCalibrated, false);
   assert.equal("quantumAdvantageRatio" in result, false);
+});
+
+test("IPv4 whitelist CIDR arithmetic handles prefix boundaries correctly", () => {
+  const entry = (ipOrCidr: string): WhitelistedIpEntry => ({
+    id: "test",
+    ipOrCidr,
+    description: "test",
+    addedBy: "test",
+    createdAt: "test",
+    expiration: "PERMANENT",
+    active: true,
+    bypassedCount: 0
+  });
+  assert.equal(isIpWhitelisted("203.0.113.7", [entry("0.0.0.0/0")]), true);
+  assert.equal(isIpWhitelisted("10.22.1.7", [entry("10.0.0.0/8")]), true);
+  assert.equal(isIpWhitelisted("10.22.1.7", [entry("10.23.0.0/16")]), false);
+  assert.equal(isIpWhitelisted("192.168.1.7", [entry("192.168.1.0/24")]), true);
+  assert.equal(isIpWhitelisted("192.168.1.129", [entry("192.168.1.128/25")]), true);
+  assert.equal(isIpWhitelisted("192.168.1.7", [entry("192.168.1.128/25")]), false);
+  assert.equal(isIpWhitelisted("192.168.1.7", [entry("192.168.1.7/32")]), true);
+  assert.equal(isIpWhitelisted("192.168.1.7", [entry("192.168.1.7/33")]), false);
+});
+
+test("BPF-like filter evaluator rejects unsupported syntax and honors boolean precedence", () => {
+  const packet = {
+    sourceIp: "192.168.1.2",
+    destPort: 2222,
+    sourcePort: 50000,
+    protocol: "SSHv2",
+    tcpFlags: ["SYN"]
+  };
+  assert.equal(evaluateBpfFilter(packet, "tcp dst port 2222 and tcp flags syn"), true);
+  assert.equal(evaluateBpfFilter(packet, "src host 10.0.0.1 or src host 192.168.1.2 and dst port 2222"), true);
+  assert.equal(evaluateBpfFilter(packet, "tcp and unknown expression"), false);
+  assert.equal(evaluateBpfFilter(packet, "(tcp and dst port 2222)"), false);
+  assert.equal(evaluateBpfFilter(packet, "dst port 99999"), false);
+  assert.equal(evaluateBpfFilter(packet, "src net 10.0.0.0/8"), false);
 });

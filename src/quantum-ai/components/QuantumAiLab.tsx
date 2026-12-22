@@ -500,7 +500,7 @@ export const QuantumAiLab: React.FC = () => {
               : "text-slate-400 hover:text-white"
           }`}
         >
-          <Award className="w-3.5 h-3.5" /> 5-Model Benchmark Suite
+          <Award className="w-3.5 h-3.5" /> Model Metrics
         </button>
 
         <button
@@ -529,10 +529,10 @@ export const QuantumAiLab: React.FC = () => {
             <div className="bg-[#060a13] border border-blue-500/20 rounded-xl p-4 font-mono text-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <span className="text-[#14f7ff] font-bold block mb-1">
-                  Theoretical Hilbert Advantage:
+                  Hilbert-space dimension (not measured advantage):
                 </span>
                 <p className="text-[11px] text-slate-300 font-sans leading-relaxed">
-                  {activeDescriptor.theoreticalAdvantage}
+                  {activeDescriptor.theoreticalAdvantage} (theoretical claim; not experimentally verified)
                 </p>
               </div>
 
@@ -613,8 +613,6 @@ export const QuantumAiLab: React.FC = () => {
             benchmarks={benchmarks}
             activeModelId={selectedModelId}
             onSelectModel={id => setSelectedModelId(id)}
-            onRunBenchmarkSweep={handleRunBenchmarkSweep}
-            isBenchmarking={isBenchmarking}
           />
         </div>
       )}

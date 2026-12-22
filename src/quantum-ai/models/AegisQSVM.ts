@@ -223,6 +223,12 @@ export class AegisQSVM {
    * Continuous decision value: f(x) = sum_i alpha_i y_i K(x_i, x) + b
    */
   decisionFunction(x: number[]): number {
+    if (this.trainSamples.length === 0 || this.alpha.length !== this.trainSamples.length) {
+      throw new Error("QSVM must be trained before evaluating a decision function.");
+    }
+    if (!Array.isArray(x) || x.length === 0 || x.some((value) => !Number.isFinite(value))) {
+      throw new Error("QSVM prediction features must be a non-empty finite vector.");
+    }
     let sum = this.bias;
     const y = this.trainSamples.map(s => (s.label === 1 ? 1 : -1));
 
@@ -253,6 +259,7 @@ export class AegisQSVM {
       predictedClass,
       confidence: Math.round(confidence * 1000) / 1000,
       confidenceIsCalibrated: false,
+      resultKind: "SIMULATION_DIAGNOSTIC",
       quantumExpectation: Math.round(decisionVal * 1000) / 1000,
       probabilities: state.getProbabilities().slice(0, 16),
       entanglementEntropy: state.getEntanglementEntropy(0),

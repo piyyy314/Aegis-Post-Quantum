@@ -111,8 +111,8 @@ test("VQE does not claim a result before training", () => {
   const model = new AegisVQE(2, 1);
   const result = model.getBinarySubsetDiagnostic();
   assert.equal(result.status, "NOT_RUN");
-  assert.equal(result.minEnergy, null);
-  assert.equal(result.vectorBitstring, null);
+  assert.equal(result.expectedEnergy, null);
+  assert.equal(result.mostProbableNonzeroBitstring, null);
 });
 
 test("VQE rejects malformed and rank-deficient basis matrices", () => {

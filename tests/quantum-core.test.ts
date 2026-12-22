@@ -136,8 +136,8 @@ test("circuit exporters reject unsafe Python identifiers and unsupported gates",
   assert.throws(() => CircuitExporter.toPennyLane(circuit, "class"), /Python-safe/);
   const unsupported = new QuantumCircuit(1);
   unsupported.instructions.push({ id: "bad", type: "UNKNOWN" as any, targets: [0] });
-  assert.throws(() => CircuitExporter.toQiskit(unsupported), /Unsupported Qiskit gate/);
-  assert.throws(() => CircuitExporter.toPennyLane(unsupported), /Unsupported PennyLane gate/);
+  assert.throws(() => CircuitExporter.toQiskit(unsupported), /Unsupported circuit instruction/);
+  assert.throws(() => CircuitExporter.toPennyLane(unsupported), /Unsupported circuit instruction/);
 });
 test("VQC rejects invalid hyperparameters and feature vectors", () => {
   assert.throws(() => new AegisVQC({ numQubits: 0 }), /qubit count/);

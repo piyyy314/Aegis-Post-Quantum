@@ -156,7 +156,7 @@ export class FirewallManager {
         reason: reason || "Simulated Loopback Probe Block",
         firewallTool: preferredTool,
         commandExecuted: `iptables -I INPUT -s 198.51.100.22 -j DROP`,
-        executionStatus: "CONTAINER_ENFORCED",
+        executionStatus: "NOT_ENFORCED",
         bannedAt: new Date().toLocaleTimeString(),
         packetsDropped: 1,
         active: true
@@ -247,8 +247,8 @@ export class FirewallManager {
     if (this.io) {
       this.io.emit("firewall_blocked", rule);
       this.io.emit("security_alert", {
-        type: "FIREWALL_DROP",
-        message: `Firewall blocked IP ${rule.ip} via '${rule.commandExecuted}' - Reason: ${rule.reason}`,
+        type: "FIREWALL_RULE_RECORDED",
+        message: `Firewall rule recorded for ${rule.ip}; enforcement status: ${rule.executionStatus}. Reason: ${rule.reason}`,
         severity: "CRITICAL"
       });
     }

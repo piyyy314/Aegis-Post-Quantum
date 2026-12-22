@@ -187,11 +187,9 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
           </span>
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1 text-[#14f7ff]">
-              <span className="w-2 h-2 rounded-full bg-[#14f7ff]"></span> Loss (MSE)
+              <span className="w-2 h-2 rounded-full bg-[#14f7ff]"></span> {modelId === "vqe" ? "Energy" : modelId === "qsvm" ? "Negative dual objective" : modelId === "qrc" ? "Ridge MSE" : modelId === "qgan" ? "Adversarial loss" : "MSE"}
             </span>
-            <span className="flex items-center gap-1 text-emerald-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-400"></span> Accuracy (%)
-            </span>
+            {modelId !== "vqe" && <span className="flex items-center gap-1 text-emerald-400"><span className="w-2 h-2 rounded-full bg-emerald-400"></span> {modelId === "qgan" ? "Discriminator accuracy" : "Training accuracy"}</span>}
           </div>
         </div>
 
@@ -242,8 +240,8 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
                   strokeWidth={2}
                   dot={false}
                   isAnimationActive={false}
-                /
-              )}>
+                />
+              )}
             </LineChart>
           </ResponsiveContainer>
         </div>

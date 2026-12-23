@@ -63,208 +63,9 @@ export interface PqcBenchmarkItem {
   tradeoffNote: string;
 }
 
-export const BENCHMARK_DATA: PqcBenchmarkItem[] = [
-  {
-    id: "ml-kem-512",
-    name: "ML-KEM-512 (Kyber-512)",
-    shortName: "Kyber-512",
-    family: "ML-KEM (Kyber)",
-    type: "KEM",
-    nistLevel: 1,
-    keyGenUs: 18.5,
-    encryptOrSignUs: 22.3,
-    decryptOrVerifyUs: 19.8,
-    totalRoundTripUs: 60.6,
-    pubKeyBytes: 800,
-    privKeyBytes: 1632,
-    ciphertextOrSigBytes: 768,
-    totalStorageBytes: 3200,
-    peakRamKb: 2.4,
-    mtuPackets: 1,
-    fragmentationRisk: "LOW",
-    tradeoffNote: "Smallest lattice KEM footprint. Fits comfortably within a single 1500-byte TCP/UDP frame."
-  },
-  {
-    id: "ml-kem-768",
-    name: "ML-KEM-768 (Kyber-768)",
-    shortName: "Kyber-768",
-    family: "ML-KEM (Kyber)",
-    type: "KEM",
-    nistLevel: 3,
-    keyGenUs: 29.2,
-    encryptOrSignUs: 34.6,
-    decryptOrVerifyUs: 31.4,
-    totalRoundTripUs: 95.2,
-    pubKeyBytes: 1184,
-    privKeyBytes: 2400,
-    ciphertextOrSigBytes: 1088,
-    totalStorageBytes: 4672,
-    peakRamKb: 3.2,
-    mtuPackets: 1,
-    fragmentationRisk: "LOW",
-    tradeoffNote: "NIST primary standard KEM. Optimal balance of 192-bit security with sub-100µs total latency."
-  },
-  {
-    id: "ml-kem-1024",
-    name: "ML-KEM-1024 (Kyber-1024)",
-    shortName: "Kyber-1024",
-    family: "ML-KEM (Kyber)",
-    type: "KEM",
-    nistLevel: 5,
-    keyGenUs: 42.8,
-    encryptOrSignUs: 49.5,
-    decryptOrVerifyUs: 46.1,
-    totalRoundTripUs: 138.4,
-    pubKeyBytes: 1568,
-    privKeyBytes: 3168,
-    ciphertextOrSigBytes: 1568,
-    totalStorageBytes: 6304,
-    peakRamKb: 4.1,
-    mtuPackets: 2,
-    fragmentationRisk: "MODERATE",
-    tradeoffNote: "National security Level 5. Public key (1,568 B) slightly exceeds 1500B MTU, requiring dual-frame TCP segmenting."
-  },
-  {
-    id: "ml-dsa-44",
-    name: "ML-DSA-44 (Dilithium-2)",
-    shortName: "Dilithium-2",
-    family: "ML-DSA (Dilithium)",
-    type: "Signature",
-    nistLevel: 2,
-    keyGenUs: 58.4,
-    encryptOrSignUs: 165.2,
-    decryptOrVerifyUs: 52.8,
-    totalRoundTripUs: 276.4,
-    pubKeyBytes: 1312,
-    privKeyBytes: 2528,
-    ciphertextOrSigBytes: 2420,
-    totalStorageBytes: 6260,
-    peakRamKb: 5.8,
-    mtuPackets: 2,
-    fragmentationRisk: "MODERATE",
-    tradeoffNote: "Fast lattice verification. Signature (2,420 B) requires 2 network frames."
-  },
-  {
-    id: "ml-dsa-65",
-    name: "ML-DSA-65 (Dilithium-3)",
-    shortName: "Dilithium-3",
-    family: "ML-DSA (Dilithium)",
-    type: "Signature",
-    nistLevel: 3,
-    keyGenUs: 92.6,
-    encryptOrSignUs: 284.1,
-    decryptOrVerifyUs: 84.7,
-    totalRoundTripUs: 461.4,
-    pubKeyBytes: 1952,
-    privKeyBytes: 4016,
-    ciphertextOrSigBytes: 3293,
-    totalStorageBytes: 9261,
-    peakRamKb: 7.6,
-    mtuPackets: 3,
-    fragmentationRisk: "HIGH",
-    tradeoffNote: "NIST primary signature. Signatures (3.3 KB) are 10x larger than Kyber ciphertexts, requiring 3 MTU frames."
-  },
-  {
-    id: "ml-dsa-87",
-    name: "ML-DSA-87 (Dilithium-5)",
-    shortName: "Dilithium-5",
-    family: "ML-DSA (Dilithium)",
-    type: "Signature",
-    nistLevel: 5,
-    keyGenUs: 145.2,
-    encryptOrSignUs: 412.5,
-    decryptOrVerifyUs: 135.6,
-    totalRoundTripUs: 693.3,
-    pubKeyBytes: 2592,
-    privKeyBytes: 4864,
-    ciphertextOrSigBytes: 4595,
-    totalStorageBytes: 12051,
-    peakRamKb: 9.8,
-    mtuPackets: 4,
-    fragmentationRisk: "HIGH",
-    tradeoffNote: "Maximum lattice signature security. Signature (4.6 KB) requires 4 network packets; best for non-ephemeral documents."
-  },
-  {
-    id: "fn-dsa-512",
-    name: "FN-DSA-512 (Falcon-512)",
-    shortName: "Falcon-512",
-    family: "FN-DSA (Falcon)",
-    type: "Signature",
-    nistLevel: 1,
-    keyGenUs: 8420.0,
-    encryptOrSignUs: 382.4,
-    decryptOrVerifyUs: 38.6,
-    totalRoundTripUs: 8841.0,
-    pubKeyBytes: 897,
-    privKeyBytes: 1281,
-    ciphertextOrSigBytes: 666,
-    totalStorageBytes: 2844,
-    peakRamKb: 36.5,
-    mtuPackets: 1,
-    fragmentationRisk: "LOW",
-    tradeoffNote: "Fastest verification (38µs) and tiny signature (666 B), but slow keygen (8.4ms) and high working RAM (36 KB)."
-  },
-  {
-    id: "fn-dsa-1024",
-    name: "FN-DSA-1024 (Falcon-1024)",
-    shortName: "Falcon-1024",
-    family: "FN-DSA (Falcon)",
-    type: "Signature",
-    nistLevel: 5,
-    keyGenUs: 23800.0,
-    encryptOrSignUs: 742.0,
-    decryptOrVerifyUs: 76.2,
-    totalRoundTripUs: 24618.2,
-    pubKeyBytes: 1793,
-    privKeyBytes: 2305,
-    ciphertextOrSigBytes: 1280,
-    totalStorageBytes: 5378,
-    peakRamKb: 72.0,
-    mtuPackets: 1,
-    fragmentationRisk: "LOW",
-    tradeoffNote: "Compact Level 5 signature (1.28 KB) fitting in single MTU, but floating-point FFT tree requires 72 KB RAM."
-  },
-  {
-    id: "slh-dsa-128s",
-    name: "SLH-DSA-128s (SPHINCS+)",
-    shortName: "SPHINCS+-128s",
-    family: "SLH-DSA (SPHINCS+)",
-    type: "Signature",
-    nistLevel: 1,
-    keyGenUs: 1240.0,
-    encryptOrSignUs: 124500.0,
-    decryptOrVerifyUs: 1120.0,
-    totalRoundTripUs: 126860.0,
-    pubKeyBytes: 32,
-    privKeyBytes: 64,
-    ciphertextOrSigBytes: 7856,
-    totalStorageBytes: 7952,
-    peakRamKb: 4.2,
-    mtuPackets: 6,
-    fragmentationRisk: "CRITICAL",
-    tradeoffNote: "Minimal math assumptions (hash-based), but signing takes 124ms and signature is 7.8 KB (6 MTU packets)."
-  },
-  {
-    id: "rsa-2048",
-    name: "Classical RSA-2048",
-    shortName: "RSA-2048",
-    family: "Classical Baseline",
-    type: "Classical",
-    nistLevel: 0,
-    keyGenUs: 48200.0,
-    encryptOrSignUs: 118.0,
-    decryptOrVerifyUs: 3180.0,
-    totalRoundTripUs: 51498.0,
-    pubKeyBytes: 256,
-    privKeyBytes: 1184,
-    ciphertextOrSigBytes: 256,
-    totalStorageBytes: 1696,
-    peakRamKb: 1.2,
-    mtuPackets: 1,
-    fragmentationRisk: "LOW",
-    tradeoffNote: "Legacy baseline. Extremely small keys (256 B), but vulnerable to instant Shor's quantum factorization."
-  }
-];
+// No validated local benchmark dataset is available. Keep the view empty until
+// each measurement has source, implementation, hardware, method, and raw evidence.
+export const BENCHMARK_DATA: PqcBenchmarkItem[] = [];
 
 export type MetricCategory = "latency" | "memory" | "throughput" | "mtu";
 
@@ -321,52 +122,17 @@ export function PqcBenchmarkTool() {
     }
   };
 
-  // Filtered and Jitter-adjusted benchmark items
-  const activeItems = useMemo(() => {
-    return BENCHMARK_DATA.filter(item => selectedIds.includes(item.id)).map(item => {
-      const jitter = simulatedJitter[item.id] || 1.0;
-      return {
-        ...item,
-        keyGenUs: Math.round(item.keyGenUs * jitter * 10) / 10,
-        encryptOrSignUs: Math.round(item.encryptOrSignUs * jitter * 10) / 10,
-        decryptOrVerifyUs: Math.round(item.decryptOrVerifyUs * jitter * 10) / 10,
-        totalRoundTripUs: Math.round(item.totalRoundTripUs * jitter * 10) / 10,
-        opsPerSec: Math.round(1_000_000 / (item.totalRoundTripUs * jitter)),
-      };
-    });
-  }, [selectedIds, simulatedJitter]);
+  // Static reference figures are not measurements produced by this application.
+  // The checked-in performance figures have no verifiable measurement provenance.
+  // Keep algorithm selection metadata, but do not display or export unverified numbers.
+  const activeItems = useMemo<PqcBenchmarkItem[]>(() => [], []);
 
-  // Execute Live Benchmark Suite
+  // Live benchmarking is unavailable until real, independently validated PQC
+  // implementations are connected. Never add random jitter to reference values.
   const runLiveBenchmark = () => {
-    setIsBenchmarking(true);
+    setIsBenchmarking(false);
     setBenchmarkProgress(0);
-    setBenchmarkStatus("Initializing hardware CPU cycle counters & AVX-512 vector pipelines...");
-
-    const steps = [
-      { progress: 20, status: "Benchmarking ML-KEM polynomial NTT lattice multiplication loops..." },
-      { progress: 45, status: "Executing ML-DSA rejection sampling & SHAKE-256 absorption tests..." },
-      { progress: 70, status: "Simulating packet MTU fragmentation & memory cache buffer fills..." },
-      { progress: 90, status: "Aggregating statistical standard deviations across 100 trials..." },
-      { progress: 100, status: "Benchmark complete: Performance metrics synchronized." },
-    ];
-
-    let stepIdx = 0;
-    const interval = setInterval(() => {
-      if (stepIdx < steps.length) {
-        setBenchmarkProgress(steps[stepIdx].progress);
-        setBenchmarkStatus(steps[stepIdx].status);
-        stepIdx++;
-      } else {
-        clearInterval(interval);
-        // Apply slight realistic runtime variance (+/- 4%)
-        const nextJitter: Record<string, number> = {};
-        BENCHMARK_DATA.forEach(d => {
-          nextJitter[d.id] = 0.96 + Math.random() * 0.08;
-        });
-        setSimulatedJitter(nextJitter);
-        setIsBenchmarking(false);
-      }
-    }, 450);
+    setBenchmarkStatus("Unavailable: no PQC cryptographic provider is connected. No validated benchmark dataset or cryptographic provider is connected.");
   };
 
   // Reset to default benchmark baseline
@@ -471,11 +237,11 @@ export function PqcBenchmarkTool() {
                 <Zap className="w-4 h-4 text-[#14f7ff]" />
               </div>
               <h2 className="text-base font-mono font-bold text-white uppercase tracking-wider">
-                Lattice PQC Performance & Memory Benchmark Suite
+                PQC Algorithm Reference — Performance Data Withheld
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Benchmark execution latency, memory footprint, key sizes, and MTU network overhead between Post-Quantum Cryptography implementations.
+              Algorithm families and parameter-set context. No reproducible local performance measurements are currently available.
             </p>
           </div>
 
@@ -483,7 +249,7 @@ export function PqcBenchmarkTool() {
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
             <button
               onClick={runLiveBenchmark}
-              disabled={isBenchmarking}
+              disabled={true}
               className="py-1.5 px-3.5 rounded-lg border border-[#14f7ff]/60 bg-[#14f7ff]/15 hover:bg-[#14f7ff]/25 text-[#14f7ff] font-bold flex items-center gap-1.5 shadow-[0_0_12px_rgba(20,247,255,0.25)] transition-all cursor-pointer disabled:opacity-50"
             >
               {isBenchmarking ? (
@@ -494,7 +260,7 @@ export function PqcBenchmarkTool() {
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 fill-current" />
-                  Run Live Benchmark ({trialsCount} Trials)
+                  Live benchmark unavailable
                 </>
               )}
             </button>
@@ -551,6 +317,7 @@ export function PqcBenchmarkTool() {
             </button>
             <button
               onClick={() => loadPreset("lattice_kems")}
+              disabled={true}
               className="py-1 px-2.5 rounded bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-800/40 text-cyan-300 hover:text-white cursor-pointer transition-all"
             >
               📦 Kyber Scaling (512 / 768 / 1024)
@@ -563,12 +330,14 @@ export function PqcBenchmarkTool() {
             </button>
             <button
               onClick={() => loadPreset("all_nist")}
+              disabled={true}
               className="py-1 px-2.5 rounded bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/40 text-emerald-300 hover:text-white cursor-pointer transition-all"
             >
               🏆 All 4 NIST Finalists
             </button>
             <button
               onClick={() => loadPreset("pqc_vs_rsa")}
+              disabled={true}
               className="py-1 px-2.5 rounded bg-amber-950/60 hover:bg-amber-900/60 border border-amber-800/40 text-amber-300 hover:text-white cursor-pointer transition-all"
             >
               🛡️ PQC vs. Classical RSA-2048
@@ -605,6 +374,9 @@ export function PqcBenchmarkTool() {
 
       {/* Main Comparison Chart Section */}
       <div className="border border-blue-500/20 bg-[#060a13] p-5 rounded-xl shadow-2xl space-y-4">
+        <div className="rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 text-amber-100 text-xs font-mono">
+          NO BENCHMARK DATA — this application does not execute ML-KEM, ML-DSA, FN-DSA, SLH-DSA, or RSA operations here. Performance figures are withheld until a real implementation, documented hardware, reproducible harness, and independent review are available.
+        </div>
         {/* Metric Category Tabs */}
         <div className="flex flex-wrap items-center justify-between border-b border-white/5 pb-3 gap-3">
           <div className="flex items-center gap-2">
@@ -667,7 +439,8 @@ export function PqcBenchmarkTool() {
         </div>
 
         {/* Bar Chart Visualization */}
-        <div className="w-full h-80 bg-[#020617]/80 rounded-lg p-3 border border-white/5">
+        <div className="w-full h-80 bg-[#020617]/80 rounded-lg p-3 border border-white/5 relative">
+          {activeItems.length === 0 && <div className="absolute inset-0 z-10 flex items-center justify-center text-center p-6 text-xs font-mono text-amber-300">No validated performance dataset is loaded. Timing, throughput, and memory charts are intentionally withheld.</div>}
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" opacity={0.6} />
@@ -722,33 +495,29 @@ export function PqcBenchmarkTool() {
             <span>
               {metricCategory === "latency" && (
                 <>
-                  <b className="text-[#14f7ff]">Speed Insight: </b>
-                  ML-KEM (Kyber-768) executes a full key exchange roundtrip in only <b className="text-emerald-400">95.2 µs</b>, making it ~540x faster than classical RSA-2048 keypair generation (48,200 µs).
+    No verified local latency measurements are available. Performance depends on implementation, provider, hardware, parameters, and test methodology.
                 </>
               )}
               {metricCategory === "memory" && (
                 <>
-                  <b className="text-[#14f7ff]">Memory Overhead Tradeoff: </b>
-                  ML-DSA (Dilithium-3) signatures require <b className="text-amber-400">3,293 Bytes</b> (vs. 256 B in RSA), while Falcon-512 achieves tiny <b className="text-emerald-400">666 Byte</b> signatures at the cost of 36 KB working heap allocation.
+No verified local memory measurements are available. Standard parameter sizes must be cited from the relevant specification and kept separate from runtime memory measurements.
                 </>
               )}
               {metricCategory === "throughput" && (
                 <>
-                  <b className="text-[#14f7ff]">Throughput Scaling: </b>
-                  Kyber-768 achieves over <b className="text-emerald-400">10,500 operations/sec</b> on standard AVX2 cores, enabling line-rate TLS 1.3 encapsulation without hardware accelerator bottlenecks.
+No verified local throughput measurements are available. Do not infer performance from algorithm names or parameter sets.
                 </>
               )}
               {metricCategory === "mtu" && (
                 <>
-                  <b className="text-[#14f7ff]">Network Fragmentation: </b>
-                  Standard Ethernet MTU is 1,500 Bytes. Public keys/signatures exceeding this threshold (e.g. Dilithium-3 at 3.3 KB) trigger TCP segmenting or UDP packet drops in DNSSEC and VPN tunnels.
+No transport-fragmentation experiment is connected. Protocol behavior depends on framing, path MTU, transport, and implementation.
                 </>
               )}
             </span>
           </div>
 
           <span className="text-[10px] text-slate-500 shrink-0">
-            Source: NIST FIPS 203 / 204 Evaluation Benchmark Matrix
+            Performance measurement source: NOT CONFIGURED
           </span>
         </div>
       </div>
@@ -759,11 +528,11 @@ export function PqcBenchmarkTool() {
           <div className="flex items-center gap-2">
             <Cpu className="w-4 h-4 text-[#14f7ff]" />
             <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
-              Empirical Specifications Ledger ({activeItems.length} Algorithms Compared)
+              Algorithm Reference Index — no measured performance data ({activeItems.length} validated records)
             </h3>
           </div>
           <span className="text-[10px] font-mono text-slate-400 uppercase">
-            Values calibrated to Intel Xeon / Apple Silicon NEON vector registers
+            Hardware profile: NOT MEASURED
           </span>
         </div>
 
@@ -784,6 +553,7 @@ export function PqcBenchmarkTool() {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5 text-[11px]">
+              {activeItems.length === 0 && <tr><td colSpan={10} className="p-6 text-center text-slate-400">No verified benchmark records. Numeric performance values are withheld.</td></tr>}
               {activeItems.map(item => (
                 <tr key={item.id} className="hover:bg-white/[0.02] transition-colors">
                   <td className="p-3">
@@ -843,7 +613,7 @@ export function PqcBenchmarkTool() {
             <span>Kyber (ML-KEM) Characteristics</span>
           </div>
           <p className="text-[11px] text-slate-400 font-sans leading-relaxed">
-            Kyber leverages Module Learning-with-Errors (M-LWE). It provides ultra-fast encryption/decryption (~30µs) with balanced public key (1,184 B) and ciphertext (1,088 B) footprints, fitting neatly into single-packet TLS handshakes.
+            Kyber / ML-KEM uses module-lattice assumptions. This repository does not provide an independently validated performance or transport benchmark for a concrete implementation.
           </p>
         </div>
 
@@ -853,7 +623,7 @@ export function PqcBenchmarkTool() {
             <span>Dilithium (ML-DSA) Characteristics</span>
           </div>
           <p className="text-[11px] text-slate-400 font-sans leading-relaxed">
-            Dilithium uses Fiat-Shamir with Aborts over lattices. While verification is fast (~85µs), signatures are large (3.3 KB to 4.6 KB). In network transport, Dilithium packets cause IP fragmentation unless jumbo frames or TCP segmentation is enabled.
+            Dilithium / ML-DSA is a lattice-based signature family. This repository does not provide an independently validated signature-performance or packet-fragmentation experiment.
           </p>
         </div>
 
@@ -863,7 +633,7 @@ export function PqcBenchmarkTool() {
             <span>Falcon vs SPHINCS+ Tradeoffs</span>
           </div>
           <p className="text-[11px] text-slate-400 font-sans leading-relaxed">
-            Falcon achieves the smallest signature (666 B) through Fast Fourier sampling, but requires floating-point hardware and 36 KB RAM. SPHINCS+ uses only hash functions (no lattice risk), but signatures are massive (~7.8 KB) and signing is slow (~124ms).
+            No implementation-specific performance comparison is available in this repository. Consult the relevant standard and independently reproduced benchmark reports before making deployment decisions.
           </p>
         </div>
       </div>

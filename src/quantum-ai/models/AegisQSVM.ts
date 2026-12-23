@@ -17,6 +17,10 @@ export class AegisQSVM {
   private gramMatrix: number[][] = [];
 
   constructor(numQubits: number = 4, C: number = 1.0) {
+    if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 14) {
+      throw new Error("AegisQSVM supports 1 to 14 qubits in the statevector simulator.");
+    }
+    if (!Number.isFinite(C) || C <= 0) throw new Error("SVM C must be a finite positive number.");
     this.numQubits = numQubits;
     this.C = C;
   }
@@ -26,6 +30,9 @@ export class AegisQSVM {
    * U_Phi(x) = exp(i sum_j x_j Z_j + sum_{j<k} (pi - x_j)(pi - x_k) Z_j Z_k) H^{\otimes n}
    */
   buildFeatureMapCircuit(x: number[]): QuantumCircuit {
+    if (!Array.isArray(x) || x.length === 0 || x.some((value) => !Number.isFinite(value))) {
+      throw new Error("Feature vectors must be non-empty arrays of finite numbers.");
+    }
     const circuit = new QuantumCircuit(this.numQubits);
 
     // Initial Hadamard layer to create superposition
@@ -97,63 +104,118 @@ export class AegisQSVM {
    */
   train(dataset: QuantumDatasetSample[], epochs: number = 30): {
     accuracy: number;
+    accuracyScope: "TRAINING_RESUBSTITUTION";
     supportVectorCount: number;
     quantumKernelRank: number;
   } {
+    if (!Array.isArray(dataset) || dataset.length < 2) {
+      throw new Error("QSVM training requires at least two samples.");
+    }
+    if (!Number.isInteger(epochs) || epochs < 1 || epochs > 1000) {
+      throw new Error("QSVM epochs must be an integer from 1 to 1000.");
+    }
+    if (dataset.some((sample) =>
+      !sample || !Array.isArray(sample.features) || sample.features.length === 0 ||
+      sample.features.some((value) => !Number.isFinite(value)) ||
+      (sample.label !== 0 && sample.label !== 1)
+    )) {
+      throw new Error("QSVM samples require finite non-empty features and binary labels.");
+    }
+    const y = dataset.map((sample) => sample.label === 1 ? 1 : -1);
+    if (new Set(y).size !== 2) throw new Error("QSVM training requires both label classes.");
+
     this.trainSamples = dataset;
     const n = dataset.length;
     this.computeGramMatrix(dataset);
+    this.alpha = new Array(n).fill(0);
+    this.bias = 0;
 
-    // Convert labels from {0, 1} to {-1, +1}
-    const y = dataset.map(s => (s.label === 1 ? 1 : -1));
-    this.alpha = new Array(n).fill(0.01);
+    const tolerance = 1e-3;
+    const epsilon = 1e-6;
 
-    const lr = 0.05;
+    const trainingDecision = (index: number): number => {
+      let value = this.bias;
+      for (let k = 0; k < n; k++) value += this.alpha[k] * y[k] * this.gramMatrix[k][index];
+      return value;
+    };
 
-    // Projected Gradient Ascent
+    // Sequential Minimal Optimization updates alpha pairs while preserving
+    // sum(alpha_i * y_i) = 0 and 0 <= alpha_i <= C.
     for (let epoch = 0; epoch < epochs; epoch++) {
+      let changed = 0;
       for (let i = 0; i < n; i++) {
-        // Gradient: 1 - y_i * sum_j alpha_j y_j K_ij
-        let margin = 0;
-        for (let j = 0; j < n; j++) {
-          margin += this.alpha[j] * y[j] * this.gramMatrix[i][j];
-        }
-        const grad = 1 - y[i] * margin;
+        const errorI = trainingDecision(i) - y[i];
+        const violatesKkt =
+          (y[i] * errorI < -tolerance && this.alpha[i] < this.C - epsilon) ||
+          (y[i] * errorI > tolerance && this.alpha[i] > epsilon);
+        if (!violatesKkt) continue;
 
-        // Gradient step & Box projection [0, C]
-        this.alpha[i] = Math.max(0, Math.min(this.C, this.alpha[i] + lr * grad));
+        let j = -1;
+        let errorJ = 0;
+        let maxDifference = -1;
+        for (let candidate = 0; candidate < n; candidate++) {
+          if (candidate === i) continue;
+          const candidateError = trainingDecision(candidate) - y[candidate];
+          const difference = Math.abs(errorI - candidateError);
+          if (difference > maxDifference) {
+            maxDifference = difference;
+            j = candidate;
+            errorJ = candidateError;
+          }
+        }
+        if (j < 0) continue;
+
+        const alphaI = this.alpha[i];
+        const alphaJ = this.alpha[j];
+        let lower: number;
+        let upper: number;
+        if (y[i] !== y[j]) {
+          lower = Math.max(0, alphaJ - alphaI);
+          upper = Math.min(this.C, this.C + alphaJ - alphaI);
+        } else {
+          lower = Math.max(0, alphaI + alphaJ - this.C);
+          upper = Math.min(this.C, alphaI + alphaJ);
+        }
+        if (upper - lower < epsilon) continue;
+
+        const kii = this.gramMatrix[i][i];
+        const kjj = this.gramMatrix[j][j];
+        const kij = this.gramMatrix[i][j];
+        const eta = 2 * kij - kii - kjj;
+        if (eta >= 0) continue;
+
+        let nextAlphaJ = alphaJ - y[j] * (errorI - errorJ) / eta;
+        nextAlphaJ = Math.max(lower, Math.min(upper, nextAlphaJ));
+        if (Math.abs(nextAlphaJ - alphaJ) < epsilon * (nextAlphaJ + alphaJ + epsilon)) continue;
+
+        const nextAlphaI = alphaI + y[i] * y[j] * (alphaJ - nextAlphaJ);
+        const deltaI = nextAlphaI - alphaI;
+        const deltaJ = nextAlphaJ - alphaJ;
+        const b1 = this.bias - errorI - y[i] * deltaI * kii - y[j] * deltaJ * kij;
+        const b2 = this.bias - errorJ - y[i] * deltaI * kij - y[j] * deltaJ * kjj;
+
+        this.alpha[i] = nextAlphaI;
+        this.alpha[j] = nextAlphaJ;
+        if (nextAlphaI > epsilon && nextAlphaI < this.C - epsilon) this.bias = b1;
+        else if (nextAlphaJ > epsilon && nextAlphaJ < this.C - epsilon) this.bias = b2;
+        else this.bias = (b1 + b2) / 2;
+        changed++;
       }
+      if (changed === 0) break;
     }
 
-    // Determine bias b using support vectors (where 0 < alpha_i < C)
-    let biasSum = 0;
-    let svCount = 0;
-    for (let i = 0; i < n; i++) {
-      if (this.alpha[i] > 1e-4) {
-        svCount++;
-        let fx = 0;
-        for (let j = 0; j < n; j++) {
-          fx += this.alpha[j] * y[j] * this.gramMatrix[i][j];
-        }
-        biasSum += y[i] - fx;
-      }
-    }
-    this.bias = svCount > 0 ? biasSum / svCount : 0;
-
-    // Calculate training accuracy
+    const supportVectorCount = this.alpha.filter((value) => value > epsilon).length;
     let correct = 0;
     for (let i = 0; i < n; i++) {
-      const pred = this.decisionFunction(dataset[i].features) >= 0 ? 1 : 0;
-      if (pred === dataset[i].label) correct++;
+      const predicted = trainingDecision(i) >= 0 ? 1 : -1;
+      if (predicted === y[i]) correct++;
     }
-
-    // Estimate effective matrix rank of Quantum Gram Matrix
-    const quantumKernelRank = this.estimateMatrixRank(this.gramMatrix);
 
     return {
       accuracy: (correct / n) * 100,
-      supportVectorCount: svCount,
-      quantumKernelRank,
+      accuracyScope: "TRAINING_RESUBSTITUTION",
+      supportVectorCount,
+      quantumKernelRank: this.estimateMatrixRank(this.gramMatrix),
     };
   }
 
@@ -161,6 +223,12 @@ export class AegisQSVM {
    * Continuous decision value: f(x) = sum_i alpha_i y_i K(x_i, x) + b
    */
   decisionFunction(x: number[]): number {
+    if (this.trainSamples.length === 0 || this.alpha.length !== this.trainSamples.length) {
+      throw new Error("QSVM must be trained before evaluating a decision function.");
+    }
+    if (!Array.isArray(x) || x.length === 0 || x.some((value) => !Number.isFinite(value))) {
+      throw new Error("QSVM prediction features must be a non-empty finite vector.");
+    }
     let sum = this.bias;
     const y = this.trainSamples.map(s => (s.label === 1 ? 1 : -1));
 
@@ -190,12 +258,13 @@ export class AegisQSVM {
     return {
       predictedClass,
       confidence: Math.round(confidence * 1000) / 1000,
+      confidenceIsCalibrated: false,
+      resultKind: "SIMULATION_DIAGNOSTIC",
       quantumExpectation: Math.round(decisionVal * 1000) / 1000,
       probabilities: state.getProbabilities().slice(0, 16),
       entanglementEntropy: state.getEntanglementEntropy(0),
       purity: state.getBlochCoordinates(0).purity,
       inferenceTimeMs: Math.round((t1 - t0) * 100) / 100,
-      quantumAdvantageRatio: Math.pow(2, this.numQubits) * 1.5,
     };
   }
 
@@ -203,19 +272,34 @@ export class AegisQSVM {
     return this.gramMatrix;
   }
 
+  getDualEqualityResidual(): number {
+    return this.trainSamples.reduce((sum, sample, index) =>
+      sum + this.alpha[index] * (sample.label === 1 ? 1 : -1), 0);
+  }
+
   private estimateMatrixRank(matrix: number[][]): number {
     const n = matrix.length;
+    if (n === 0) return 0;
+    const work = matrix.map((row) => [...row]);
+    const scale = Math.max(1, ...work.flat().map((value) => Math.abs(value)));
+    const tolerance = scale * 1e-10;
     let rank = 0;
-    // Diagonal dominance / Frobenius trace estimation
-    let trace = 0;
-    let offDiag = 0;
-    for (let i = 0; i < n; i++) {
-      trace += matrix[i][i];
-      for (let j = 0; j < n; j++) {
-        if (i !== j) offDiag += Math.abs(matrix[i][j]);
+    for (let column = 0; column < n && rank < n; column++) {
+      let pivot = rank;
+      for (let row = rank + 1; row < n; row++) {
+        if (Math.abs(work[row][column]) > Math.abs(work[pivot][column])) pivot = row;
       }
+      if (Math.abs(work[pivot][column]) <= tolerance) continue;
+      [work[rank], work[pivot]] = [work[pivot], work[rank]];
+      const pivotValue = work[rank][column];
+      for (let col = column; col < n; col++) work[rank][col] /= pivotValue;
+      for (let row = 0; row < n; row++) {
+        if (row === rank) continue;
+        const factor = work[row][column];
+        for (let col = column; col < n; col++) work[row][col] -= factor * work[rank][col];
+      }
+      rank++;
     }
-    rank = Math.min(n, Math.max(1, Math.round(n * (1 - offDiag / (n * n)))));
     return rank;
   }
 }

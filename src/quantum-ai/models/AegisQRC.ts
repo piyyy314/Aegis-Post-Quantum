@@ -18,6 +18,8 @@ export class AegisQRC {
   private lambdaReg: number = 1e-4; // Ridge regularization parameter
 
   constructor(numQubits: number = 4, evolutionSteps: number = 3) {
+    if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 14) throw new Error("AegisQRC supports 1 to 14 qubits.");
+    if (!Number.isInteger(evolutionSteps) || evolutionSteps < 1 || evolutionSteps > 20) throw new Error("Evolution steps must be an integer from 1 to 20.");
     this.numQubits = numQubits;
     this.evolutionSteps = evolutionSteps;
 
@@ -42,43 +44,40 @@ export class AegisQRC {
    * Evolve quantum reservoir with injected feature vector u
    * Returns high-dimensional observable expectation vector
    */
-  processSample(features: number[]): {
-    stateVector: number[];
-    quantumState: QuantumState;
-  } {
+  buildCircuit(features: number[]): QuantumCircuit {
+    if (!Array.isArray(features) || features.length === 0 || features.some((value) => !Number.isFinite(value))) {
+      throw new Error("QRC features must be a non-empty array of finite numbers.");
+    }
     const circuit = new QuantumCircuit(this.numQubits);
 
-    // Initial state preparation with input injection
     for (let q = 0; q < this.numQubits; q++) {
       circuit.h(q);
-      const val = features[q % features.length] ?? 0;
+      const val = features[q % features.length];
       circuit.ry(q, val);
     }
 
-    // Unitary Time Evolution under Ising Hamiltonian H = sum J_ij Z_i Z_j + sum h_i X_i
-    // Suzuki-Trotter decomposition steps
     for (let step = 0; step < this.evolutionSteps; step++) {
       const dt = 0.4;
-
-      // 1. Two-body Ising ZZ interactions: exp(-i * J_ij * dt * Z_i Z_j)
       for (let i = 0; i < this.numQubits; i++) {
         for (let j = i + 1; j < this.numQubits; j++) {
-          const J_ij = this.couplingMatrix[i][j];
-          const angle = 2 * J_ij * dt;
+          const angle = 2 * this.couplingMatrix[i][j] * dt;
           circuit.cnot(i, j);
           circuit.rz(j, angle);
           circuit.cnot(i, j);
         }
       }
-
-      // 2. Transverse field X rotations: exp(-i * h_i * dt * X_i)
       for (let i = 0; i < this.numQubits; i++) {
-        const h_i = this.transverseFields[i];
-        circuit.rx(i, 2 * h_i * dt);
+        circuit.rx(i, 2 * this.transverseFields[i] * dt);
       }
     }
+    return circuit;
+  }
 
-    const finalState = circuit.execute();
+  processSample(features: number[]): {
+    stateVector: number[];
+    quantumState: QuantumState;
+  } {
+    const finalState = this.buildCircuit(features).execute();
 
     // Extract reservoir observable state vector S(t):
     // 1. Bias term: 1.0
@@ -110,9 +109,14 @@ export class AegisQRC {
    */
   train(dataset: QuantumDatasetSample[]): {
     accuracy: number;
+    accuracyScope: "TRAINING_RESUBSTITUTION";
     trainingTimeMs: number;
     featureDimension: number;
   } {
+    if (!Array.isArray(dataset) || dataset.length < 2 || dataset.some((sample) => !sample || !Array.isArray(sample.features) || sample.features.length === 0 || sample.features.some((value) => !Number.isFinite(value)) || (sample.label !== 0 && sample.label !== 1))) {
+      throw new Error("QRC training requires at least two valid samples with finite features and binary labels.");
+    }
+    if (new Set(dataset.map((sample) => sample.label)).size !== 2) throw new Error("QRC training requires both label classes.");
     const t0 = performance.now();
     const S: number[][] = [];
     const Y: number[] = [];
@@ -168,12 +172,14 @@ export class AegisQRC {
 
     return {
       accuracy: (correct / n) * 100,
+      accuracyScope: "TRAINING_RESUBSTITUTION",
       trainingTimeMs: Math.round((t1 - t0) * 100) / 100,
       featureDimension: d,
     };
   }
 
   predict(features: number[]): QuantumInferenceResult {
+    if (this.readoutWeights.length === 0) throw new Error("QRC must be trained before prediction.");
     const t0 = performance.now();
     const { stateVector, quantumState } = this.processSample(features);
 
@@ -190,12 +196,13 @@ export class AegisQRC {
     return {
       predictedClass,
       confidence: Math.round(confidence * 1000) / 1000,
+      confidenceIsCalibrated: false,
+      resultKind: "SIMULATION_DIAGNOSTIC",
       quantumExpectation: Math.round(predVal * 1000) / 1000,
       probabilities: quantumState.getProbabilities().slice(0, 16),
       entanglementEntropy: quantumState.getEntanglementEntropy(0),
       purity: quantumState.getBlochCoordinates(0).purity,
       inferenceTimeMs: Math.round((t1 - t0) * 100) / 100,
-      quantumAdvantageRatio: Math.pow(2, this.numQubits) * 2,
     };
   }
 

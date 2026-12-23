@@ -1,7 +1,7 @@
 /**
- * AegisQGAN: Quantum Generative Adversarial Network for PQC Stress-Testing
- * Quantum Generator produces synthetic quantum noise & lattice perturbation vectors,
- * while the Discriminator evaluates adversarial evasion potential in Post-Quantum Cryptography.
+ * AegisQGAN: educational GAN prototype using a classical statevector simulator.
+ * Generated vectors are synthetic; this is not a QPU execution, authentic lattice
+ * dataset, or validated PQC cryptanalysis tool.
  */
 
 import { QuantumCircuit } from "../core/QuantumCircuit";
@@ -22,6 +22,8 @@ export class AegisQGAN {
   private lrDisc: number = 0.05;
 
   constructor(numQubits: number = 4, layers: number = 2) {
+    if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 14) throw new Error("AegisQGAN supports 1 to 14 qubits.");
+    if (!Number.isInteger(layers) || layers < 1 || layers > 8) throw new Error("AegisQGAN layers must be an integer from 1 to 8.");
     this.numQubits = numQubits;
     this.layers = layers;
 
@@ -39,6 +41,9 @@ export class AegisQGAN {
    * Maps |0...0> -> H^n -> [Ry(theta) -> Rz(phi) -> CNOT-ring]^L
    */
   buildGeneratorCircuit(params: number[] = this.genParams): QuantumCircuit {
+    if (!Array.isArray(params) || params.length !== this.genParams.length || params.some((value) => !Number.isFinite(value))) {
+      throw new Error("QGAN generator parameters have an invalid length or non-finite values.");
+    }
     const circuit = new QuantumCircuit(this.numQubits);
 
     // Latent quantum superposition
@@ -52,8 +57,11 @@ export class AegisQGAN {
         circuit.ry(q, params[pIdx++]);
         circuit.rz(q, params[pIdx++]);
       }
-      for (let q = 0; q < this.numQubits; q++) {
-        circuit.cnot(q, (q + 1) % this.numQubits);
+      if (this.numQubits > 1) {
+        for (let q = 0; q < this.numQubits; q++) {
+          const target = (q + 1) % this.numQubits;
+          if (target !== q) circuit.cnot(q, target);
+        }
       }
     }
 
@@ -64,11 +72,11 @@ export class AegisQGAN {
    * Generate synthetic quantum noise / perturbation vector from Generator:
    * Extracts Pauli Z expectations from generated quantum state
    */
-  generate(): {
+  generate(params: number[] = this.genParams): {
     syntheticVector: number[];
     state: QuantumState;
   } {
-    const circ = this.buildGeneratorCircuit();
+    const circ = this.buildGeneratorCircuit(params);
     const state = circ.execute();
 
     const vector: number[] = [];
@@ -84,6 +92,9 @@ export class AegisQGAN {
    * Discriminator forward evaluation: D(x) in [0, 1]
    */
   discriminator(x: number[]): number {
+    if (!Array.isArray(x) || x.length === 0 || x.some((value) => !Number.isFinite(value))) {
+      throw new Error("QGAN discriminator input must be a non-empty finite vector.");
+    }
     let logit = this.discBias;
     for (let i = 0; i < this.numQubits; i++) {
       const val = (x[i % x.length] ?? 0) / Math.PI; // normalize to [-1, 1]
@@ -93,9 +104,13 @@ export class AegisQGAN {
   }
 
   /**
-   * Train one adversarial epoch with real authentic lattice noise samples
+   * Train one adversarial epoch on caller-supplied numeric vectors. Inputs are not
+   * authenticated lattice noise or cryptographic test vectors unless separately sourced.
    */
   trainEpoch(realSamples: number[][], epochNum: number): TrainingEpochMetric {
+    if (!Array.isArray(realSamples) || realSamples.length === 0 || realSamples.some((sample) => !Array.isArray(sample) || sample.length === 0 || sample.some((value) => !Number.isFinite(value)))) {
+      throw new Error("QGAN training requires non-empty finite input vectors.");
+    }
     let dLossTotal = 0;
     let gLossTotal = 0;
     let entropyTotal = 0;
@@ -136,35 +151,31 @@ export class AegisQGAN {
 
       // Parameter shift update on Generator parameters
       const shift = Math.PI / 2;
-      for (let p = 0; p < this.genParams.length; p++) {
-        const orig = this.genParams[p];
+      const originalParams = [...this.genParams];
+      const gradients = new Array(originalParams.length).fill(0);
+      for (let p = 0; p < originalParams.length; p++) {
+        const plusParams = [...originalParams];
+        plusParams[p] += shift;
+        const dPlus = this.discriminator(this.generate(plusParams).syntheticVector);
 
-        this.genParams[p] = orig + shift;
-        const plusVec = this.generate().syntheticVector;
-        const dPlus = this.discriminator(plusVec);
+        const minusParams = [...originalParams];
+        minusParams[p] -= shift;
+        const dMinus = this.discriminator(this.generate(minusParams).syntheticVector);
 
-        this.genParams[p] = orig - shift;
-        const minusVec = this.generate().syntheticVector;
-        const dMinus = this.discriminator(minusVec);
-
-        this.genParams[p] = orig;
-
-        // Gradient of D(G(z)) w.r.t generator parameter
         const dD_dTheta = (dPlus - dMinus) / 2;
-        // dLoss_G / dTheta = -(1 / D) * dD/dTheta
-        const gradG = -(1 / Math.max(1e-5, dFakeAfter)) * dD_dTheta;
-
-        this.genParams[p] -= this.lrGen * Math.max(-1.0, Math.min(1.0, gradG));
+        gradients[p] = -(1 / Math.max(1e-5, dFakeAfter)) * dD_dTheta;
       }
+      this.genParams = originalParams.map((value, index) =>
+        value - this.lrGen * Math.max(-1.0, Math.min(1.0, gradients[index]))
+      );
     }
 
     const n = realSamples.length;
     return {
       epoch: epochNum,
       loss: (dLossTotal + gLossTotal) / (2 * n),
-      accuracy: Math.max(50, Math.min(100, (1 - Math.abs(dLossTotal / n - 0.693)) * 100)),
       entanglementEntropy: entropyTotal / n,
-      gradientNorm: Math.sqrt(this.discWeights.reduce((acc, w) => acc + w * w, 0)),
+      status: "SIMULATION",
     };
   }
 }

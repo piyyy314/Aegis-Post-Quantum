@@ -73,10 +73,8 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
 }) => {
   const latestMetric = epochHistory[epochHistory.length - 1] || {
     epoch: 0,
-    loss: 1.0,
-    accuracy: 50.0,
-    entanglementEntropy: 0.0,
-    gradientNorm: 0.0,
+    loss: 0,
+    status: "NOT_RUN" as const,
   };
 
   return (
@@ -156,7 +154,7 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
             <Activity className="w-3 h-3 text-emerald-400" /> Accuracy Rate
           </span>
           <span className="text-base font-bold text-emerald-400 mt-1">
-            {latestMetric.accuracy.toFixed(1)}%
+            {latestMetric.accuracy === undefined ? "N/A" : `${latestMetric.accuracy.toFixed(1)}%`}
           </span>
         </div>
 
@@ -165,7 +163,7 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
             <Sparkles className="w-3 h-3 text-purple-400" /> Entanglement Entropy
           </span>
           <span className="text-base font-bold text-purple-300 mt-1">
-            {latestMetric.entanglementEntropy.toFixed(3)} bits
+            {latestMetric.entanglementEntropy === undefined ? "N/A" : `${latestMetric.entanglementEntropy.toFixed(3)} bits`}
           </span>
         </div>
 
@@ -174,7 +172,7 @@ export const ModelTrainingPanel: React.FC<ModelTrainingPanelProps> = ({
             <Sliders className="w-3 h-3 text-amber-400" /> Gradient Norm ||∇θ||
           </span>
           <span className="text-base font-bold text-amber-300 mt-1">
-            {latestMetric.gradientNorm.toFixed(4)}
+            {latestMetric.gradientNorm === undefined ? "N/A" : latestMetric.gradientNorm.toFixed(4)}
           </span>
         </div>
       </div>

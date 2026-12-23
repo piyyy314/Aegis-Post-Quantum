@@ -47,16 +47,16 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
   {
     id: "vqc",
     name: "AegisVQC",
-    tagline: "Variational Quantum Neural Network (QNN)",
+    tagline: "Classical statevector VQC simulator",
     architecture: "Angle Embedding -> Variational Rotation Layers (Ry, Rz) -> Entanglement Ring (CNOT) -> Parameter Shift",
     quantumFeatureMap: "Angle & Phase State Preparation: |x⟩ = U(x)|0⟩",
     mathematicalFoundation: "Exact Quantum Analytic Gradients via Parameter-Shift Rule: ∂⟨H⟩/∂θ = [⟨H⟩(θ + π/2) - ⟨H⟩(θ - π/2)] / 2",
     cyberUseCases: [
-      "Zero-Day Cryptographic Exploit Detection",
-      "Kyber-768 Decapsulation Anomaly Classification",
-      "Quantum Entropy Depletion Early Warning",
+      "Exploratory classification of labeled synthetic security telemetry",
+      "Synthetic decapsulation-metadata classification study; no ML-KEM operations are performed",
+      "Classical feature experiments on entropy-related telemetry",
     ],
-    theoreticalAdvantage: "Exponential Hilbert Space Representation (2^N complex dimensions with polynomial parameter scaling)",
+    theoreticalAdvantage: "Statevector dimension grows as 2^N; no computational or cryptanalytic advantage has been demonstrated.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
@@ -64,16 +64,16 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
   {
     id: "qsvm",
     name: "AegisQSVM",
-    tagline: "Quantum Support Vector Machine & Fidelity Kernel",
+    tagline: "Classical fidelity-kernel SVM prototype",
     architecture: "2nd-Order Pauli ZZ-Feature Map -> Quantum State Overlap Fidelity -> Dual SMO Convex Solver",
     quantumFeatureMap: "ZZ-Feature Map: U_Φ(x) = exp(i ∑ x_j Z_j + ∑ (π-x_j)(π-x_k) Z_j Z_k) H^⊗n",
     mathematicalFoundation: "Quantum Fidelity Kernel: K(x_i, x_j) = |⟨0^⊗n | U_Φ(x_j)† U_Φ(x_i) | 0^⊗n⟩|^2",
     cyberUseCases: [
-      "Post-Quantum Key Exchange Integrity Verification",
-      "Non-Linear Telemetry Entropy Boundary Separation",
-      "Hardware Co-Processor Firmware Tamper Detection",
+      "Synthetic feature classification; no key-exchange integrity is verified",
+      "Exploratory nonlinear classification on synthetic telemetry",
+      "Proposed future test case; no hardware telemetry or tamper detection is connected",
     ],
-    theoreticalAdvantage: "Quantum Geometric Advantage (Kernel matrices provably hard to estimate classically)",
+    theoreticalAdvantage: "Fidelity-kernel simulation; classical hardness and advantage are not established.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
@@ -81,16 +81,16 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
   {
     id: "qrc",
     name: "AegisQRC",
-    tagline: "Quantum Reservoir Computer & Extreme Recurrent Unit",
+    tagline: "Classical reservoir statevector prototype",
     architecture: "Disordered Transverse-Field Ising Spin Glass -> Continuous Unitary Evolution -> Ridge Readout",
     quantumFeatureMap: "Unitary Time Evolution U(t) = exp(-iHt) with Disordered Spin Couplings J_ij Z_i Z_j",
     mathematicalFoundation: "Tikhonov-Regularized Closed-Form Readout: W_out = (S^T S + λ I)^(-1) S^T Y",
     cyberUseCases: [
-      "Side-Channel Power Trace Leakage Forecasting",
-      "High-Speed Packet Intercept Pattern Tracking",
-      "Photonic Physical Layer QKD Drift Compensation",
+      "Future research direction requiring measured side-channel traces",
+      "Synthetic sequence experiments; no packet interception is implemented",
+      "Future research direction requiring a physical photonic/QKD data source",
     ],
-    theoreticalAdvantage: "Zero Vanishing Gradients + Instantaneous O(1) Matrix Closed-Form Training",
+    theoreticalAdvantage: "Classical ridge-readout prototype; no O(1) complexity or training advantage is claimed.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 3,
@@ -98,33 +98,33 @@ export const QUANTUM_MODELS: QuantumModelDescriptor[] = [
   {
     id: "qgan",
     name: "AegisQGAN",
-    tagline: "Quantum Generative Adversarial Network",
+    tagline: "Classical statevector GAN prototype",
     architecture: "Parameterized Quantum Generator G_θ -> Latent Superposition -> Classical-Quantum Discriminator",
     quantumFeatureMap: "Adversarial Lattice Perturbation Space: Δv = ⟨G_θ(z) | Z | G_θ(z)⟩",
     mathematicalFoundation: "Minimax Objective: min_θ max_ϕ E[log D_ϕ(x)] + E[log(1 - D_ϕ(G_θ(z)))]",
     cyberUseCases: [
-      "PQC Adversarial Lattice Stress-Testing (Kyber / Dilithium)",
-      "Synthetic Quantum Noise Injection for Fuzzing",
-      "Evasion Defense Model Verification",
+      "Synthetic-data experiments only; no lattice attack or FIPS cryptographic operation",
+      "Classical synthetic-noise generation prototype",
+      "Exploratory evaluation on synthetic labeled data",
     ],
-    theoreticalAdvantage: "Generates high-dimensional non-Gaussian quantum error distributions that classical generators miss",
+    theoreticalAdvantage: "No quantum distribution or advantage over classical generators has been demonstrated.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
   },
   {
     id: "vqe",
-    name: "AegisVQE",
-    tagline: "Variational Quantum Eigensolver for Lattice SVP",
-    architecture: "Lattice Gram Matrix B^T B -> Ising Spin Hamiltonian -> Hardware-Efficient Ansatz -> Energy Minimum",
-    quantumFeatureMap: "Lattice Norm Mapping: ||v||^2 = x^T (B^T B) x with x_i = (1 - Z_i)/2",
-    mathematicalFoundation: "Ground State Energy Minimization: E_0 = min_θ ⟨ψ(θ) | H_SVP | ψ(θ)⟩",
+    name: "AegisVQE (binary subset simulator)",
+    tagline: "Classical statevector energy prototype for binary lattice subsets",
+    architecture: "Row-vector Gram matrix B B^T -> Ising encoding of x∈{0,1}^n -> classical statevector ansatz",
+    quantumFeatureMap: "Bounded binary subset objective: x^T (B B^T) x, x_i∈{0,1}; not general integer-coefficient SVP",
+    mathematicalFoundation: "Variational expectation estimate for a bounded binary subset Hamiltonian; not a general integer-coefficient SVP solver",
     cyberUseCases: [
-      "Shortest Vector Problem (SVP) Factorization Margin Check",
-      "Lattice Cryptanalysis Quantum Hardness Audit",
-      "Post-Quantum Modulus Security Margin Estimation",
+      "Small-dimensional binary subset objective experiments",
+      "Mathematical comparison against exhaustive bounded classical search",
+      "No cryptographic security-margin estimate is produced",
     ],
-    theoreticalAdvantage: "Simulates actual quantum adversary algorithms attacking lattice hardness assumptions",
+    theoreticalAdvantage: "No quantum adversary, SVP solution, or cryptanalytic capability is implemented.",
     defaultQubits: 4,
     maxQubits: 8,
     defaultLayers: 2,
@@ -166,61 +166,11 @@ export const QuantumAiLab: React.FC = () => {
   // Benchmark States
   const [isBenchmarking, setIsBenchmarking] = useState<boolean>(false);
   const [benchmarks, setBenchmarks] = useState<QuantumBenchmarkRow[]>([
-    {
-      modelId: "vqc",
-      modelName: "AegisVQC (Parameterized QNN)",
-      accuracy: 94.2,
-      circuitDepth: 8,
-      parameterCount: 20,
-      meanEntanglementEntropy: 0.842,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (65,536 FLOPs)",
-      cryptanalysisResistance: "ML-KEM-768 Anomaly Defense",
-    },
-    {
-      modelId: "qsvm",
-      modelName: "AegisQSVM (Fidelity Kernel)",
-      accuracy: 97.5,
-      circuitDepth: 12,
-      parameterCount: 16,
-      meanEntanglementEntropy: 0.915,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (Gram Matrix Fidelity)",
-      cryptanalysisResistance: "Zero-Day Session Validation",
-    },
-    {
-      modelId: "qrc",
-      modelName: "AegisQRC (Ising Reservoir)",
-      accuracy: 91.8,
-      circuitDepth: 14,
-      parameterCount: 15,
-      meanEntanglementEntropy: 0.789,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (Transverse Evolution)",
-      cryptanalysisResistance: "Side-Channel Power Trace",
-    },
-    {
-      modelId: "qgan",
-      modelName: "AegisQGAN (Generative Evasion)",
-      accuracy: 88.4,
-      circuitDepth: 10,
-      parameterCount: 16,
-      meanEntanglementEntropy: 0.952,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (Adversarial Generator)",
-      cryptanalysisResistance: "PQC Lattice Stress-Testing",
-    },
-    {
-      modelId: "vqe",
-      modelName: "AegisVQE (Lattice Eigensolver)",
-      accuracy: 93.6,
-      circuitDepth: 10,
-      parameterCount: 16,
-      meanEntanglementEntropy: 0.874,
-      quantumKernelRank: 16,
-      classicalFlopsEquivalent: "2^16 (SVP Ground State)",
-      cryptanalysisResistance: "Lattice Hardness Margin (SVP)",
-    },
+    { modelId: "vqc", modelName: "AegisVQC (classical statevector)", measurementStatus: "SIMULATION_ONLY" },
+    { modelId: "qsvm", modelName: "AegisQSVM (classical fidelity kernel)", measurementStatus: "SIMULATION_ONLY" },
+    { modelId: "qrc", modelName: "AegisQRC (classical reservoir)", measurementStatus: "SIMULATION_ONLY" },
+    { modelId: "qgan", modelName: "AegisQGAN (classical hybrid prototype)", measurementStatus: "SIMULATION_ONLY" },
+    { modelId: "vqe", modelName: "AegisVQE (binary subset simulator)", measurementStatus: "SIMULATION_ONLY" },
   ]);
 
   // Active descriptor
@@ -237,10 +187,9 @@ export const QuantumAiLab: React.FC = () => {
     // Initial baseline metric
     const initMetric: TrainingEpochMetric = {
       epoch: 0,
-      loss: 0.85,
-      accuracy: 50.0,
-      entanglementEntropy: 0.25,
-      gradientNorm: 0.12,
+      loss: 0,
+      entanglementEntropy: 0,
+      status: "NOT_RUN",
     };
     setEpochHistory([initMetric]);
     setCurrentEpoch(0);
@@ -255,7 +204,7 @@ export const QuantumAiLab: React.FC = () => {
     } else if (selectedModelId === "qsvm") {
       return qsvmRef.current.buildFeatureMapCircuit(dummyFeatures);
     } else if (selectedModelId === "qrc") {
-      return vqcRef.current.buildCircuit(dummyFeatures);
+      return qrcRef.current.buildCircuit(dummyFeatures);
     } else if (selectedModelId === "qgan") {
       return qganRef.current.buildGeneratorCircuit();
     } else {
@@ -278,21 +227,25 @@ export const QuantumAiLab: React.FC = () => {
       metric = vqcRef.current.trainEpoch(dataset, nextEpoch);
     } else if (selectedModelId === "qsvm") {
       const res = qsvmRef.current.train(dataset, 5);
+      const diagnostic = qsvmRef.current.predict(dataset[0].features);
       metric = {
         epoch: nextEpoch,
-        loss: Math.max(0.01, 1 - res.accuracy / 100),
+        loss: Math.max(0, 1 - res.accuracy / 100),
         accuracy: res.accuracy,
-        entanglementEntropy: 0.85,
-        gradientNorm: 0.05,
+        accuracyScope: "TRAINING_RESUBSTITUTION",
+        entanglementEntropy: diagnostic.entanglementEntropy,
+        status: "SIMULATION",
       };
     } else if (selectedModelId === "qrc") {
       const res = qrcRef.current.train(dataset);
+      const diagnostic = qrcRef.current.predict(dataset[0].features);
       metric = {
         epoch: nextEpoch,
-        loss: Math.max(0.01, 1 - res.accuracy / 100),
+        loss: Math.max(0, 1 - res.accuracy / 100),
         accuracy: res.accuracy,
-        entanglementEntropy: 0.78,
-        gradientNorm: 0.02,
+        accuracyScope: "TRAINING_RESUBSTITUTION",
+        entanglementEntropy: diagnostic.entanglementEntropy,
+        status: "SIMULATION",
       };
     } else if (selectedModelId === "qgan") {
       const realSamples = dataset.map(s => s.features);
@@ -301,6 +254,7 @@ export const QuantumAiLab: React.FC = () => {
       metric = vqeRef.current.trainEpoch(nextEpoch);
     }
 
+    metric = { ...metric, status: "SIMULATION" };
     setCurrentEpoch(nextEpoch);
     setEpochHistory(prev => [...prev.slice(-30), metric]);
 
@@ -332,6 +286,7 @@ export const QuantumAiLab: React.FC = () => {
     } else if (selectedModelId === "qrc") {
       return qrcRef.current.predict(features);
     } else if (selectedModelId === "qgan") {
+      const inferenceStartedAt = performance.now();
       const gen = qganRef.current.generate();
       const dScore = qganRef.current.discriminator(features);
       return {
@@ -341,44 +296,32 @@ export const QuantumAiLab: React.FC = () => {
         probabilities: gen.state.getProbabilities().slice(0, 16),
         entanglementEntropy: gen.state.getEntanglementEntropy(0),
         purity: gen.state.getBlochCoordinates(0).purity,
-        inferenceTimeMs: 1.2,
-        quantumAdvantageRatio: 16,
+        inferenceTimeMs: performance.now() - inferenceStartedAt,
+        confidenceIsCalibrated: false,
+        resultKind: "SIMULATION_DIAGNOSTIC",
       };
     } else {
+      const startedAt = performance.now();
       const e = vqeRef.current.computeEnergy();
-      const isRisky = e.energy < 2.0;
+      const inferenceTimeMs = performance.now() - startedAt;
       return {
-        predictedClass: isRisky ? 1 : 0,
-        confidence: 0.94,
+        predictedClass: 0,
+        confidence: 0.5,
         quantumExpectation: e.energy,
         probabilities: e.state.getProbabilities().slice(0, 16),
         entanglementEntropy: e.state.getEntanglementEntropy(0),
         purity: e.state.getBlochCoordinates(0).purity,
-        inferenceTimeMs: 1.5,
-        quantumAdvantageRatio: 16,
+        inferenceTimeMs,
+        confidenceIsCalibrated: false,
+        resultKind: "SIMULATION_DIAGNOSTIC",
       };
     }
   };
 
-  // Run benchmark sweep across all 5 models
+  // Benchmark execution is disabled: this project has no measured QPU or
+  // validated cryptographic benchmark backend connected.
   const handleRunBenchmarkSweep = () => {
-    setIsBenchmarking(true);
-    setTimeout(() => {
-      const dataset = CYBER_SECURITY_DATASETS[0].samples;
-      const vqcAcc = vqcRef.current.predict(dataset[0].features).confidence * 100;
-      const qsvmAcc = qsvmRef.current.train(dataset, 10).accuracy;
-      const qrcAcc = qrcRef.current.train(dataset).accuracy;
-
-      setBenchmarks(prev =>
-        prev.map(row => {
-          if (row.modelId === "vqc") return { ...row, accuracy: Math.min(99.4, Math.max(88, vqcAcc + 5)) };
-          if (row.modelId === "qsvm") return { ...row, accuracy: Math.min(99.6, Math.max(90, qsvmAcc)) };
-          if (row.modelId === "qrc") return { ...row, accuracy: Math.min(98.8, Math.max(89, qrcAcc)) };
-          return row;
-        })
-      );
-      setIsBenchmarking(false);
-    }, 900);
+    setIsBenchmarking(false);
   };
 
   // Generate exported code
@@ -425,18 +368,18 @@ export const QuantumAiLab: React.FC = () => {
                 <Sparkles className="w-4 h-4 text-[#14f7ff] animate-pulse" />
               </div>
               <h2 className="text-base font-mono font-bold text-white uppercase tracking-wider">
-                Proprietary Quantum AI Models Studio
+                Quantum Model Simulation Studio
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Custom mathematical Quantum Machine Learning (QML) models engineered from first principles in complex Hilbert space.
+              Educational classical statevector and hybrid simulations. No quantum processor, validated PQC provider, or demonstrated quantum advantage is connected.
             </p>
           </div>
 
           <div className="flex items-center gap-2 font-mono text-[10px]">
             <span className="bg-emerald-950/40 text-emerald-400 border border-emerald-800/40 py-1 px-3 rounded uppercase font-bold flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              Quantum Kernel Engine: ONLINE
+              Classical Simulator: ACTIVE
             </span>
           </div>
         </div>
@@ -520,7 +463,7 @@ export const QuantumAiLab: React.FC = () => {
             onClick={() => setSubTab("exporter")}
             className="bg-[#14f7ff]/10 hover:bg-[#14f7ff]/20 border border-[#14f7ff]/40 text-[#14f7ff] py-1.5 px-3 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer font-bold text-[11px]"
           >
-            <FileCode className="w-3.5 h-3.5" /> Export QPU Code
+            <FileCode className="w-3.5 h-3.5" /> Export simulator code
           </button>
         </div>
       </div>
@@ -597,7 +540,7 @@ export const QuantumAiLab: React.FC = () => {
             <div className="bg-[#060a13] border border-blue-500/20 rounded-xl p-4 font-mono text-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <span className="text-[#14f7ff] font-bold block mb-1">
-                  Theoretical Hilbert Advantage:
+                  Unvalidated research hypothesis:
                 </span>
                 <p className="text-[11px] text-slate-300 font-sans leading-relaxed">
                   {activeDescriptor.theoreticalAdvantage}
@@ -641,9 +584,7 @@ export const QuantumAiLab: React.FC = () => {
                 {
                   epoch: 0,
                   loss: 0.85,
-                  accuracy: 50.0,
-                  entanglementEntropy: 0.25,
-                  gradientNorm: 0.12,
+                  status: "NOT_RUN",
                 },
               ]);
             }}
@@ -695,7 +636,7 @@ export const QuantumAiLab: React.FC = () => {
               <div className="flex items-center gap-2">
                 <FileCode className="w-4 h-4 text-[#14f7ff]" />
                 <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
-                  QPU Hardware & Python Framework Exporter
+                  Simulator Python Exporter
                 </h3>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">

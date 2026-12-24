@@ -592,21 +592,30 @@ Unverified findings: ${JSON.stringify(vulnerabilities)}`;
         systemInstruction: "You are a cautious technical report writer. Never invent findings, threat status, standards requirements, or compromise. Explicitly identify unverified user-supplied inputs and distinguish key encapsulation from signatures.",
         temperature: 0.7,
       }
-    }).catch((err) => {
-      console.warn("AI summary generation error caught:", err.message);
-      return { text: fallbackSummary };
+    }).then((response) => ({
+      text: response.text?.trim() || "",
+      generated: true as const,
+    })).catch((err) => {
+      console.warn("AI summary generation error caught:", err instanceof Error ? err.name : "UnknownError");
+      return { text: fallbackSummary, generated: false as const };
     });
 
-    const timeoutPromise = new Promise<{ text?: string }>((resolve) => 
-      setTimeout(() => resolve({ text: fallbackSummary }), 2800)
+    const timeoutPromise = new Promise<{ text: string; generated: false }>((resolve) =>
+      setTimeout(() => resolve({ text: fallbackSummary, generated: false }), 2800)
     );
 
     const aiResponse = await Promise.race([aiCall, timeoutPromise]);
-    const summaryText = aiResponse.text?.trim() || fallbackSummary;
-    res.json({ summary: summaryText, provenance: "AI_SUMMARY_FROM_UNVERIFIED_INPUT", generated: true });
-  } catch (error: any) {
-    console.warn("AI summary generation error, falling back to deterministic summary:", error.message);
-    res.json({ summary: fallbackSummary });
+    if (!aiResponse.generated || !aiResponse.text) {
+      return res.json({ summary: fallbackSummary, provenance: "UNVERIFIED_INPUT", generated: false });
+    }
+    return res.json({
+      summary: aiResponse.text,
+      provenance: "AI_SUMMARY_FROM_UNVERIFIED_INPUT",
+      generated: true
+    });
+  } catch (error: unknown) {
+    console.warn("AI summary generation error, falling back to deterministic summary:", error instanceof Error ? error.name : "UnknownError");
+    return res.json({ summary: fallbackSummary, provenance: "UNVERIFIED_INPUT", generated: false });
   }
 });
 

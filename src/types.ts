@@ -52,6 +52,7 @@ export interface AuditVulnerability {
   pqcReplacement: string;
   mitigationSteps: string;
   pqcReplacementCode?: string;
+  replacementStatus?: "NOT_GENERATED" | "GENERATED_UNVERIFIED" | "APPROVED" | "APPLIED_UNVERIFIED";
   isRemediated?: boolean;
 }
 
@@ -60,6 +61,9 @@ export interface AuditResult {
   overallRiskScore: number;
   remediationSummary: string;
   vulnerabilities: AuditVulnerability[];
+  assessmentStatus?: "VERIFIED" | "UNVERIFIED" | "NOT_ASSESSED";
+  provenance?: string;
+  generated?: boolean;
 }
 
 export interface AuditHistoryEntry {
@@ -72,6 +76,8 @@ export interface AuditHistoryEntry {
   remediationsPerformed: string[];
   initialVulnerabilitiesCount: number;
   vulnerabilities: AuditVulnerability[];
+  assessmentStatus?: "VERIFIED" | "UNVERIFIED" | "NOT_ASSESSED";
+  provenance?: string;
 }
 
 export interface VulnerabilityTimelinePoint {

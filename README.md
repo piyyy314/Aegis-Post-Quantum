@@ -1,92 +1,86 @@
-# ⟁ AEGIS // POST-QUANTUM CYBER LAB
+# AEGIS Post-Quantum Security Lab
 
-**PQC EXPERIMENTS · SECURITY TELEMETRY · QUANTUM-INSPIRED SIMULATION**
+AEGIS is an experimental cybersecurity research dashboard with classical quantum-statevector simulations, PQC reference material, synthetic packet fixtures, and a heuristic AI-assisted code-review interface.
 
-[![CI](https://github.com/piyyy314/Aegis-Post-Quantum/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/piyyy314/Aegis-Post-Quantum/actions/workflows/ci.yml)
-[![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-2563eb.svg?style=for-the-badge)](package.json)
-[![React 19](https://img.shields.io/badge/React-19-61dafb.svg?style=for-the-badge&logo=react)](https://react.dev/)
-[![Vite 6](https://img.shields.io/badge/Vite-6-646cff.svg?style=for-the-badge&logo=vite)](https://vite.dev/)
-[![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
+**Capability boundary:** this repository is not a production IPS, a validated cryptographic product, a quantum-computing platform, or a live packet-capture system. The current implementation is an educational and engineering prototype. Do not use its simulated outputs as security evidence or operational verdicts.
 
-*A research-oriented web suite for post-quantum cryptography experiments, telemetry visualization, SATCOM concepts, and honeypot/firewall lab interfaces.*
+## Current capabilities
 
-**Assurance boundary:** the new CI workflow validates dependency installation, TypeScript typechecking, and the production bundle only. Datadog synthetics remain separate. No root license file is present; simulation and dashboard claims are not certification or production-grade operational controls.
+### Classical quantum-circuit simulator
+- TypeScript statevector execution and circuit visualizations.
+- VQC, QSVM, QRC, QGAN, and bounded binary-subset VQE research prototypes.
+- Simulator outputs are labeled as simulations. No QPU or quantum hardware provider is connected.
+- The VQE prototype searches a bounded binary subset objective; it is not a general integer-coefficient shortest-vector solver and does not demonstrate lattice cryptanalysis.
 
+### Post-quantum cryptography research UI
+- Reference information for ML-KEM, ML-DSA, SLH-DSA, and classical baselines.
+- PQC key generation is disabled: the former interface emitted placeholder strings, not standards-compliant keypairs.
+- Benchmark figures are reference-only and are not measurements from this application.
+- No FIPS validation, cryptographic module certification, or cross-implementation interoperability is claimed.
 
----
+### Honeypot and packet-inspection prototypes
+- SSH/Telnet listeners and web decoys are disabled by default and require explicit opt-in.
+- Packet-inspector records are synthetic fixtures; no raw network-interface capture provider is connected.
+- The firewall view is an application-level block ledger only. It does not modify `iptables`, `ufw`, routing tables, or host firewall state.
+- Demo attack events are simulations and must not be interpreted as observed intrusions.
 
-## 🚀 Key Features & Modules
+### AI-assisted code review
+- Gemini-backed explanations are advisory and must be independently verified.
+- Static heuristics and model output are not a substitute for SAST, DAST, cryptographic review, or a reproducible test.
+- A reported issue should include exact source evidence; model-generated remediation is not automatically safe to apply.
 
-### 1. Lattice PQC Sandbox & Benchmark Tool
-- **PQC Algorithms:** NIST-standardized Post-Quantum Cryptography implementations including CRYSTALS-Kyber (Key Encapsulation), CRYSTALS-Dilithium (Digital Signatures), Falcon, and SPHINCS+.
-- **Performance Benchmarking:** Real-time speed and memory overhead comparative benchmarking between PQC algorithms and classical RSA/ECDSA, visualized via comparison bar charts and data export.
+## Security defaults
 
-### 2. Quantum AI Models Lab (QML)
-- **Built from Scratch:** 5 custom quantum machine learning architectures (`AegisVQC`, `AegisQSVM`, `AegisQRC`, `AegisQGAN`, `AegisVQE`) running on a client-side complex statevector simulator (up to 14 qubits).
-- **Interactive Visualizers:** 3D Bloch sphere visualizer, interactive SVG quantum circuit builder, training studio with Recharts convergence curves, and quantum threat inference playground.
+- The server binds to `127.0.0.1` by default.
+- Non-loopback binding requires `AEGIS_API_TOKEN` with at least 32 characters. Send it as a server-side bearer token; never expose it in browser code.
+- Socket.IO origins are restricted by `AEGIS_ALLOWED_ORIGINS`.
+- Honeypot listeners and web decoys are off unless explicitly enabled.
+- Host firewall enforcement is disabled. API responses and UI labels identify ledger-only actions.
+- JSON request bodies are size-limited.
 
-### 3. Honeypot & Firewall IPS Dashboard
-- **Wireshark-Style Packet Inspector:** Full 3-pane OSI protocol dissector tree (Ethernet II, IPv4, TCP, Application), authentic 16-byte aligned Hex/ASCII dump, and live capture controls.
-- **Advanced Display & Keyword Filters:** Custom BPF-like filter expressions (`tcp.port == 2222`, `ip.src == ...`), keyword search input, threat severity filter bar (Info, Warn, Critical), and quick service filters (SSH, Telnet, Web, Satcom, Firewall Dropped).
-- **IP Whitelist Management:** Trusted source IP whitelist management table to bypass honeypot alert systems.
-- **Geographic Threat Heatmap:** Real-time SVG overlay visualizing global attack vectors and telemetry origins.
+See [Security and Evidence Status](docs/SECURITY_AND_EVIDENCE_STATUS.md) for the detailed capability register and limitations.
 
-### 4. AI Cryptographic Audit Engine
-- Powered by the Gemini API (`@google/genai`) to scan source code or cryptographic configurations, detect quantum vulnerability risks, and generate automated remediation patches.
+## Requirements
 
-### 5. Palantir Live Telemetry & Satellite Link Budget
-- Real-time Socket.IO incident streams, node health diagnostics, and encrypted satellite link budget calculations for space-to-ground quantum key distribution (QKD).
+- Node.js 22 (CI target)
+- npm
 
----
-
-## 🛠️ Technology Stack
-
-- **Frontend:** React, TypeScript, Tailwind CSS, Recharts, Lucide Icons, Framer Motion.
-- **Backend:** Express.js, Socket.IO, TypeScript (`server.ts`, `server/honeypot.ts`).
-- **AI Integration:** Google Gemini API (`@google/genai`).
-- **Simulation:** Custom TypeScript Quantum Statevector Simulator & BPF Parser.
-
----
-
-## 📦 Getting Started
+## Local setup
 
 ```bash
-# Clone the repository
 git clone https://github.com/piyyy314/Aegis-Post-Quantum.git
 cd Aegis-Post-Quantum
-
-# Install dependencies
-npm install
-
-# Configure environment variables
+npm ci
 cp .env.example .env
-# Set your GEMINI_API_KEY in .env
-
-# Run development server
+# Set GEMINI_API_KEY only if you want to use the advisory Gemini integration.
 npm run dev
 ```
 
----
+The default bind is loopback. To expose the API outside the local machine, configure a trusted reverse proxy, a high-entropy `AEGIS_API_TOKEN` of at least 32 characters, and exact allowed browser origins. Do not put the token in a frontend environment variable or client bundle.
 
-## 📋 Available Scripts
+## Available commands
 
-| Script | Action |
+| Command | Purpose |
 | --- | --- |
-| `npm run dev` | Starts the Express server and Vite development environment |
-| `npm run build` | Builds the frontend and bundles the server to `dist/server.cjs` |
-| `npm start` | Runs the production server |
-| `npm run lint` | Type-checks code using TypeScript (`tsc --noEmit`) |
+| `npm run dev` | Start the local Express/Vite development server |
+| `npm test` | Run the security and mathematical regression tests |
+| `npm run lint` | Run the TypeScript type-check |
+| `npm run build` | Build the frontend and bundle the server |
+| `npm start` | Start the built server |
 
----
+## Explicitly not implemented
 
-## 🔒 Configuration
+- Validated ML-KEM / ML-DSA / SLH-DSA key generation or signing.
+- FIPS 140-3 validated cryptographic modules or NIST algorithm validation.
+- Quantum hardware execution or demonstrated quantum advantage.
+- Live packet capture, production IDS/IPS, or host firewall enforcement.
+- Production-grade autonomous SOAR actions.
+- A proven quantum attack on deployed cryptography.
 
-| Environment Variable | Description |
-| --- | --- |
-| `GEMINI_API_KEY` | Required for AI cryptographic audit engine |
-| `APP_URL` | Base URL for self-referential links and WebSocket connections |
+## Responsible use
 
----
+Use only against systems you own or are explicitly authorized to test. Keep honeypot listeners on loopback unless you have separately reviewed the network exposure and operational controls. Never deploy this prototype as the sole security control protecting production infrastructure.
 
-## ⚠️ Disclaimer
-This suite is designed for educational, research, and simulation purposes. Only test and evaluate against authorized infrastructure.
+## License
+
+No root `LICENSE` file is currently included. Unless and until a license is added by the copyright holder, no open-source reuse or redistribution permission should be assumed.

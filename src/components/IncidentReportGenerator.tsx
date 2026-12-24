@@ -64,7 +64,7 @@ export function IncidentReportGenerator({
   // Determine active vulnerability severity
   const isCritical = hasAuditResult && effectiveAudit.overallRiskScore >= 70;
   const isHigh = hasAuditResult && effectiveAudit.overallRiskScore >= 35 && effectiveAudit.overallRiskScore < 70;
-  const isNominal = hasAuditResult && effectiveAudit.overallRiskScore < 35;
+  const isNominal = hasAuditResult && auditResult?.assessmentStatus === "VERIFIED" && effectiveAudit.overallRiskScore < 35;
 
   // Selected Cover Theme
   const [selectedTheme, setSelectedTheme] = useState<CoverTheme>("auto");
@@ -189,7 +189,7 @@ export function IncidentReportGenerator({
     if (selectedTheme === "executive") return executiveCoverImg;
 
     // Without a supplied audit, use a neutral executive cover rather than implying compliance.
-    if (!hasAuditResult) return executiveCoverImg;
+    if (!hasAuditResult || auditResult?.assessmentStatus !== "VERIFIED") return executiveCoverImg;
     if (isCritical) return criticalCoverImg;
     if (isHigh) return elevatedCoverImg;
     return compliantCoverImg;
@@ -233,7 +233,7 @@ export function IncidentReportGenerator({
         assessorName,
         organization,
         scope,
-        auditStatus: hasAuditResult ? "ASSESSED" : "UNASSESSED",
+        auditStatus: !hasAuditResult || auditResult?.assessmentStatus === "NOT_ASSESSED" ? "UNASSESSED" : auditResult?.assessmentStatus === "VERIFIED" ? "VERIFIED" : "UNVERIFIED",
         executiveNotes,
         coverImageBase64: base64Cover,
         timelineChartBase64,
@@ -362,7 +362,7 @@ export function IncidentReportGenerator({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md animate-fade-in">
-      {!hasAuditResult && <div className="mx-6 mt-4 rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 text-amber-100 text-xs font-mono">NO AUDIT RESULT SUPPLIED — this is a blank report template. It contains no verified incident findings, risk assessment, or FIPS compliance determination.</div>}
+      {(!hasAuditResult || auditResult?.assessmentStatus !== "VERIFIED") && <div className="mx-6 mt-4 rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 text-amber-100 text-xs font-mono">{!hasAuditResult ? "NO AUDIT RESULT SUPPLIED — this is a blank report template." : "UNVERIFIED AUDIT INPUT — findings and scores are AI or heuristic suggestions, not validated scan results."} No FIPS compliance determination is made.</div>}
       <div className="bg-[#070c18] border border-[#14f7ff]/30 rounded-2xl w-full max-w-6xl max-h-[92vh] flex flex-col shadow-[0_0_50px_rgba(20,247,255,0.15)] overflow-hidden font-sans">
         
         {/* Top Header Bar */}

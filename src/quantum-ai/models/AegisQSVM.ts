@@ -13,6 +13,7 @@ export class AegisQSVM {
   private trainSamples: QuantumDatasetSample[] = [];
   private alpha: number[] = []; // Lagrange multipliers
   private bias: number = 0;
+  private tieBreakLabel: 0 | 1 = 1;
   private C: number = 1.0; // Regularization parameter
   private gramMatrix: number[][] = [];
 
@@ -123,6 +124,8 @@ export class AegisQSVM {
     }
     const y = dataset.map((sample) => sample.label === 1 ? 1 : -1);
     if (new Set(y).size !== 2) throw new Error("QSVM training requires both label classes.");
+    const positiveCount = y.filter((label) => label === 1).length;
+    this.tieBreakLabel = positiveCount * 2 >= y.length ? 1 : 0;
 
     this.trainSamples = dataset;
     const n = dataset.length;
@@ -182,10 +185,32 @@ export class AegisQSVM {
         const kjj = this.gramMatrix[j][j];
         const kij = this.gramMatrix[i][j];
         const eta = 2 * kij - kii - kjj;
-        if (eta >= 0) continue;
-
-        let nextAlphaJ = alphaJ - y[j] * (errorI - errorJ) / eta;
-        nextAlphaJ = Math.max(lower, Math.min(upper, nextAlphaJ));
+        let nextAlphaJ: number;
+        if (eta < -epsilon) {
+          nextAlphaJ = alphaJ - y[j] * (errorI - errorJ) / eta;
+          nextAlphaJ = Math.max(lower, Math.min(upper, nextAlphaJ));
+        } else {
+          // Zero/positive curvature still has feasible endpoint candidates.
+          // Evaluate the dual objective at both bounds instead of skipping the pair.
+          const sign = y[i] * y[j];
+          const f1 = y[i] * (errorI + this.bias) - alphaI * kii - sign * alphaJ * kij;
+          const f2 = y[j] * (errorJ + this.bias) - alphaJ * kjj - sign * alphaI * kij;
+          const lowerI = alphaI + sign * (alphaJ - lower);
+          const upperI = alphaI + sign * (alphaJ - upper);
+          const lowerObjective =
+            lowerI * f1 + lower * f2 +
+            0.5 * lowerI * lowerI * kii +
+            0.5 * lower * lower * kjj +
+            sign * lower * lowerI * kij;
+          const upperObjective =
+            upperI * f1 + upper * f2 +
+            0.5 * upperI * upperI * kii +
+            0.5 * upper * upper * kjj +
+            sign * upper * upperI * kij;
+          if (lowerObjective < upperObjective - epsilon) nextAlphaJ = lower;
+          else if (lowerObjective > upperObjective + epsilon) nextAlphaJ = upper;
+          else nextAlphaJ = alphaJ;
+        }
         if (Math.abs(nextAlphaJ - alphaJ) < epsilon * (nextAlphaJ + alphaJ + epsilon)) continue;
 
         const nextAlphaI = alphaI + y[i] * y[j] * (alphaJ - nextAlphaJ);
@@ -207,7 +232,10 @@ export class AegisQSVM {
     const supportVectorCount = this.alpha.filter((value) => value > epsilon).length;
     let correct = 0;
     for (let i = 0; i < n; i++) {
-      const predicted = trainingDecision(i) >= 0 ? 1 : -1;
+      const decision = trainingDecision(i);
+      const predicted = Math.abs(decision) <= epsilon
+        ? (this.tieBreakLabel === 1 ? 1 : -1)
+        : decision > 0 ? 1 : -1;
       if (predicted === y[i]) correct++;
     }
 
@@ -246,7 +274,9 @@ export class AegisQSVM {
     const decisionVal = this.decisionFunction(features);
     const t1 = performance.now();
 
-    const predictedClass = decisionVal >= 0 ? 1 : 0;
+    const predictedClass = Math.abs(decisionVal) <= 1e-9
+      ? this.tieBreakLabel
+      : decisionVal > 0 ? 1 : 0;
     // Map decision value to pseudo-probability via sigmoid
     const prob = 1 / (1 + Math.exp(-Math.max(-10, Math.min(10, decisionVal * 2))));
     const confidence = predictedClass === 1 ? prob : 1 - prob;

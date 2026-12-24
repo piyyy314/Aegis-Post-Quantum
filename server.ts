@@ -398,7 +398,9 @@ function runOfflineComplianceAudit(code: string) {
         lineNumber: index + 1,
         pqcReplacement: rule.replacement,
         mitigationSteps: rule.mitigation,
-        pqcReplacementCode: "Not generated: migration requires protocol-specific engineering review."
+        pqcReplacementCode: "",
+        replacementStatus: "NOT_GENERATED",
+        isRemediated: false
       });
       break;
     }
@@ -411,6 +413,9 @@ function runOfflineComplianceAudit(code: string) {
 
   return {
     analysisType: "HEURISTIC_STATIC_SCAN",
+    assessmentStatus: "UNVERIFIED",
+    provenance: "OFFLINE_HEURISTIC",
+    generated: false,
     isVulnerable: findings.length > 0,
     overallRiskScore,
     remediationSummary: findings.length
@@ -470,7 +475,7 @@ app.post("/api/audit-code", async (req, res) => {
               description: "List of detected cryptographic risks.",
               items: {
                 type: Type.OBJECT,
-                required: ["algorithm", "severity", "threat", "lineMatch", "pqcReplacement", "mitigationSteps", "pqcReplacementCode"],
+                required: ["algorithm", "severity", "threat", "lineMatch", "pqcReplacement", "mitigationSteps"],
                 properties: {
                   algorithm: {
                     type: Type.STRING,
@@ -496,10 +501,6 @@ app.post("/api/audit-code", async (req, res) => {
                     type: Type.STRING,
                     description: "Brief instructions or plan to guide the transition."
                   },
-                  pqcReplacementCode: {
-                    type: Type.STRING,
-                    description: "The exact post-quantum/safe code replacement block that will substitute 'lineMatch' directly in the code editor."
-                  }
                 }
               }
             }
@@ -512,8 +513,22 @@ app.post("/api/audit-code", async (req, res) => {
     text = text.replace(/```json/gi, "").replace(/```/g, "").trim();
     try {
       const parsed = JSON.parse(text);
+      const vulnerabilities = Array.isArray(parsed.vulnerabilities)
+        ? parsed.vulnerabilities.map((finding: any) => ({
+            ...finding,
+            pqcReplacementCode: "",
+            replacementStatus: "NOT_GENERATED",
+            isRemediated: false
+          }))
+        : [];
       res.setHeader("Content-Type", "application/json");
-      res.json(parsed);
+      res.json({
+        ...parsed,
+        vulnerabilities,
+        assessmentStatus: "UNVERIFIED",
+        provenance: "AI_GENERATED_FROM_UNVERIFIED_INPUT",
+        generated: true
+      });
     } catch (parseErr) {
       console.warn("AI response was not valid JSON, returning offline audit fallback.");
       res.json(runOfflineComplianceAudit(code));

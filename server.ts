@@ -114,7 +114,8 @@ try {
             block: blockNumber,
             hash: blockInfo.hash,
             txCount: blockInfo.transactions.length,
-            timestamp: blockInfo.timestamp || Math.floor(Date.now() / 1000)
+            timestamp: blockInfo.timestamp || Math.floor(Date.now() / 1000),
+            provenance: "LIVE_SOURCE"
           });
         }
       } catch (error: any) {
@@ -213,8 +214,9 @@ app.get("/api/config", (req, res) => {
   res.json({
     geminiConfigured: !!process.env.GEMINI_API_KEY,
     isRealRPC,
-    rpcConfigured: Boolean(RPC_URL),
-    provenance: isRealRPC ? "LIVE_SOURCE" : "UNAVAILABLE"
+    rpcConfigured: Boolean(process.env.SECURE_RPC_URL),
+    provenance: isRealRPC ? "LIVE_SOURCE" : "UNAVAILABLE",
+    rpcEndpointSource: process.env.SECURE_RPC_URL ? "CONFIGURED" : "LOCAL_DEFAULT"
   });
 });
 

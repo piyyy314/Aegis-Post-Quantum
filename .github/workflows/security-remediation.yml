@@ -1,0 +1,37 @@
+name: AEGIS security remediation CI
+
+on:
+  push:
+    branches:
+      - fix/aegis-p0-security-hardening
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: aegis-remediation-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Dependency advisory gate
+        run: npm audit --audit-level=high
+      - name: Security regression tests
+        run: npm test
+      - name: Type-check
+        run: npm run lint
+      - name: Production build
+        run: npm run build

@@ -226,7 +226,7 @@ export function HoneypotFirewall() {
         throw new Error(result?.error || `Clear request failed (HTTP ${response.status})`);
       }
       setFirewallRules([]);
-      showToast("Application block ledger cleared; host firewall unchanged.", "success");
+      showToast("Application ledger cleared; host firewall untouched. Review legacy host rules separately.", "success");
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : "Failed to clear rules", "error");
     }

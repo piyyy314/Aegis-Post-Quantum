@@ -9,6 +9,7 @@ export interface IncidentReportConfig {
   assessorName: string;
   organization: string;
   scope: string;
+  auditStatus: "ASSESSED" | "UNASSESSED";
   executiveNotes: string;
   coverImageBase64?: string;
   coverThemeName?: string;
@@ -566,6 +567,7 @@ export async function generateIncidentReportPdf(
   const pageHeight = 297;
   const margin = 16;
   const contentWidth = pageWidth - margin * 2;
+  const hasAuditResult = config.auditStatus === "ASSESSED";
 
   const now = new Date();
   const dateFormatted = now.toLocaleDateString("en-US", {
@@ -584,6 +586,7 @@ export async function generateIncidentReportPdf(
   const rawReportString = JSON.stringify({
     id: config.incidentId,
     date: now.toISOString(),
+    auditStatus: config.auditStatus,
     score: audit.overallRiskScore,
     vulnerabilities: audit.vulnerabilities.map((v) => ({
       algo: v.algorithm,
@@ -594,12 +597,12 @@ export async function generateIncidentReportPdf(
   const forensicHash = await computeReportHash(rawReportString);
 
   // Determine Severity Color palette
-  const isCritical = audit.overallRiskScore >= 70;
-  const isHigh = audit.overallRiskScore >= 35 && audit.overallRiskScore < 70;
+  const isCritical = hasAuditResult && audit.overallRiskScore >= 70;
+  const isHigh = hasAuditResult && audit.overallRiskScore >= 35 && audit.overallRiskScore < 70;
 
-  const accentR = isCritical ? 239 : isHigh ? 245 : 16;
-  const accentG = isCritical ? 68 : isHigh ? 158 : 185;
-  const accentB = isCritical ? 68 : isHigh ? 11 : 129;
+  const accentR = !hasAuditResult ? 100 : isCritical ? 239 : isHigh ? 245 : 16;
+  const accentG = !hasAuditResult ? 116 : isCritical ? 68 : isHigh ? 158 : 185;
+  const accentB = !hasAuditResult ? 139 : isCritical ? 68 : isHigh ? 11 : 129;
 
   let activeSectionPages = 0;
   const startSectionPage = () => {
@@ -830,10 +833,10 @@ export async function generateIncidentReportPdf(
     doc.text("INCIDENT SEVERITY", margin + 4, currentY + 6);
     doc.setFontSize(11);
     doc.setTextColor(accentR, accentG, accentB);
-    doc.text(isCritical ? "CRITICAL (TIER-1)" : isHigh ? "ELEVATED (TIER-2)" : "NOMINAL (PQC READY)", margin + 4, currentY + 14);
+    doc.text(!hasAuditResult ? "UNASSESSED" : isCritical ? "CRITICAL (TIER-1)" : isHigh ? "ELEVATED (TIER-2)" : "LOW REPORTED RISK", margin + 4, currentY + 14);
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
-    doc.text(`Exposure Rating: ${audit.overallRiskScore}/100`, margin + 4, currentY + 20);
+    doc.text(hasAuditResult ? `Supplied risk score: ${audit.overallRiskScore}/100` : "Risk not assessed", margin + 4, currentY + 20);
 
     // Card 2: Vulnerabilities Detected
     const activeVulns = audit.vulnerabilities.filter((v) => !v.isRemediated).length;
@@ -843,13 +846,13 @@ export async function generateIncidentReportPdf(
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
-    doc.text("DETECTED FLAWS", margin + cardWidth + 7, currentY + 6);
+    doc.text(hasAuditResult ? "DETECTED FLAWS" : "AUDIT DATA", margin + cardWidth + 7, currentY + 6);
     doc.setFontSize(11);
     doc.setTextColor(activeVulns > 0 ? 239 : 16, activeVulns > 0 ? 68 : 185, activeVulns > 0 ? 68 : 129);
-    doc.text(`${audit.vulnerabilities.length} Total Flaws`, margin + cardWidth + 7, currentY + 14);
+    doc.text(hasAuditResult ? `${audit.vulnerabilities.length} Total Findings` : "NOT ASSESSED", margin + cardWidth + 7, currentY + 14);
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
-    doc.text(`${activeVulns} Active | ${audit.vulnerabilities.length - activeVulns} Remediated`, margin + cardWidth + 7, currentY + 20);
+    doc.text(hasAuditResult ? `${activeVulns} Active | ${audit.vulnerabilities.length - activeVulns} Remediated` : "No audit data supplied", margin + cardWidth + 7, currentY + 20);
 
     // Card 3: NIST FIPS Compliance
     doc.setFillColor(248, 250, 252);
@@ -860,8 +863,8 @@ export async function generateIncidentReportPdf(
     doc.setTextColor(100, 116, 139);
     doc.text("NIST COMPLIANCE", margin + (cardWidth + 3) * 2 + 4, currentY + 6);
     doc.setFontSize(10);
-    doc.setTextColor(activeVulns === 0 ? 16 : 239, activeVulns === 0 ? 185 : 68, activeVulns === 0 ? 129 : 68);
-    doc.text(activeVulns === 0 ? "FIPS 203/204 COMPLIANT" : "NON-COMPLIANT DEFICIT", margin + (cardWidth + 3) * 2 + 4, currentY + 14);
+    doc.setTextColor(!hasAuditResult ? 100 : activeVulns === 0 ? 16 : 239, !hasAuditResult ? 116 : activeVulns === 0 ? 185 : 68, !hasAuditResult ? 139 : activeVulns === 0 ? 129 : 68);
+    doc.text(!hasAuditResult ? "NOT ASSESSED" : activeVulns === 0 ? "NO OPEN FINDINGS" : "OPEN FINDINGS", margin + (cardWidth + 3) * 2 + 4, currentY + 14);
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
     doc.text("SP 800-224 Deadline: 2026-Q4", margin + (cardWidth + 3) * 2 + 4, currentY + 20);
@@ -1099,28 +1102,41 @@ export async function generateIncidentReportPdf(
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `The following cryptographic defects were isolated via static syntax-tree inspection against NIST FIPS 203/204/205.`,
+      hasAuditResult
+        ? "Findings shown below are from the supplied audit data; this report is not a compliance certification."
+        : "No audit data was supplied. No cryptographic scan or compliance assessment is represented in this report.",
       margin,
       currentY
     );
 
     currentY += 6;
 
-    if (audit.vulnerabilities.length === 0) {
-      doc.setFillColor(240, 253, 244);
+    if (!hasAuditResult) {
+      doc.setFillColor(255, 251, 235);
       doc.rect(margin, currentY, contentWidth, 24, "F");
-      doc.setDrawColor(187, 247, 208);
+      doc.setDrawColor(253, 230, 138);
       doc.rect(margin, currentY, contentWidth, 24);
-
       doc.setFont("helvetica", "bold");
       doc.setFontSize(10);
-      doc.setTextColor(22, 101, 52);
-      doc.text("ZERO CRYPTOGRAPHIC VULNERABILITIES DETECTED", margin + 6, currentY + 10);
-
+      doc.setTextColor(146, 64, 14);
+      doc.text("NO AUDIT DATA SUPPLIED", margin + 6, currentY + 10);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
-      doc.setTextColor(21, 128, 61);
-      doc.text("All inspected key encapsulation, hashing, and signature structures adhere to post-quantum resilience benchmarks.", margin + 6, currentY + 17);
+      doc.setTextColor(146, 64, 14);
+      doc.text("Risk and compliance status are unassessed; no zero-finding conclusion is made.", margin + 6, currentY + 17);
+    } else if (audit.vulnerabilities.length === 0) {
+      doc.setFillColor(248, 250, 252);
+      doc.rect(margin, currentY, contentWidth, 24, "F");
+      doc.setDrawColor(203, 213, 225);
+      doc.rect(margin, currentY, contentWidth, 24);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.setTextColor(51, 65, 85);
+      doc.text("NO FINDINGS IN SUPPLIED AUDIT", margin + 6, currentY + 10);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(71, 85, 105);
+      doc.text("This does not establish FIPS compliance or prove that all cryptographic risks are absent.", margin + 6, currentY + 17);
     } else {
       audit.vulnerabilities.forEach((vuln: AuditVulnerability, idx: number) => {
         // Prevent overflowing past bottom margin

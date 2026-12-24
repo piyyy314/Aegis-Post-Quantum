@@ -55,6 +55,53 @@ test("honeypot listeners remain disabled unless explicitly enabled", () => {
   }
 });
 
+test("web honeypot redacts bearer tokens and credential headers before logs and socket broadcasts", async () => {
+  const emitted: Array<{ event: string; payload: unknown }> = [];
+  const io = {
+    emit: (event: string, payload: unknown) => emitted.push({ event, payload })
+  } as any;
+  const honeypot = new HoneypotEngine(new FirewallManager(), io);
+  const response = {
+    setHeader: () => response,
+    send: () => response,
+    status: () => response,
+    json: () => response
+  } as any;
+  const secrets = [
+    "Bearer super-secret-api-token",
+    "session=private-cookie",
+    "Basic proxy-secret",
+    "api-key-secret",
+    "auth-token-secret",
+    "csrf-secret"
+  ];
+  await honeypot.createWebHoneypotMiddleware()({
+    path: "/admin",
+    method: "GET",
+    headers: {
+      Authorization: secrets[0],
+      cookie: secrets[1],
+      "proxy-authorization": secrets[2],
+      "x-api-key": secrets[3],
+      "x-auth-token": secrets[4],
+      "x-csrf-token": secrets[5],
+      "user-agent": "security-test"
+    },
+    socket: { remoteAddress: "203.0.113.10" }
+  } as any, response, () => {
+    throw new Error("Decoy request unexpectedly passed to next middleware");
+  });
+
+  const stored = JSON.stringify(honeypot.getLogs());
+  const broadcast = JSON.stringify(emitted.filter((entry) => entry.event === "honeypot_log"));
+  for (const secret of secrets) {
+    assert.equal(stored.includes(secret), false);
+    assert.equal(broadcast.includes(secret), false);
+  }
+  assert.match(stored, /REDACTED/);
+  assert.match(broadcast, /REDACTED/);
+});
+
 test("IP validation rejects malformed values", () => {
   assert.equal(isValidIp("203.0.113.7"), true);
   assert.equal(isValidIp("300.0.0.1"), false);

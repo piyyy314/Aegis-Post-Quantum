@@ -108,6 +108,14 @@ test("IP validation rejects malformed values", () => {
   assert.equal(isValidIp("not-an-ip"), false);
 });
 
+test("CIDR evaluator rejects missing prefixes and preserves explicit /0", () => {
+  const packet = { sourceIp: "203.0.113.7", destPort: 443 };
+  assert.equal(evaluateBpfFilter(packet, "src net 10.0.0.0/"), false);
+  assert.equal(evaluateBpfFilter(packet, "src net 0.0.0.0/"), false);
+  assert.equal(evaluateBpfFilter(packet, "src net 0.0.0.0/0"), true);
+  assert.equal(evaluateBpfFilter(packet, "src net 203.0.113.0/24"), true);
+});
+
 test("QuantumState rejects non-normalized, zero, and non-finite amplitudes", () => {
   assert.throws(() => new QuantumState(1, [new Complex(2, 0), Complex.zero()]), /normalized/i);
   assert.throws(() => new QuantumState(1, [Complex.zero(), Complex.zero()]), /normalized/i);

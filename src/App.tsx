@@ -1292,7 +1292,7 @@ End of Aegis Autonomous Audit Report.
                               ? "text-red-500 drop-shadow-[0_0_8px_rgba(239,68,68,0.3)]" 
                               : auditResult.overallRiskScore > 35 
                               ? "text-amber-500" 
-                              : "text-emerald-400"
+                              : auditResult.assessmentStatus === "VERIFIED" ? "text-emerald-400" : "text-amber-400"
                           }`}>
                             {auditResult.overallRiskScore}
                           </span>

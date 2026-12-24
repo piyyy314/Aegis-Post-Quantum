@@ -48,47 +48,23 @@ export function IncidentReportGenerator({
   isOpen,
   onClose,
   auditResult,
-  targetSnippetName = "Production Cryptographic Gateway",
+  targetSnippetName = "Unspecified system",
   sourceCode = "",
   auditHistory = [],
 }: IncidentReportGeneratorProps) {
-  // Fallback audit result if none provided
-  const effectiveAudit: AuditResult = useMemo(() => {
-    if (auditResult) return auditResult;
-    return {
-      isVulnerable: true,
-      overallRiskScore: 82,
-      remediationSummary:
-        "Harvest-Now-Decrypt-Later (HNDL) exposure identified in asymmetric key encapsulation primitives. RSA-2048 and legacy hash algorithms present high susceptibility to Shor's quantum factoring.",
-      vulnerabilities: [
-        {
-          algorithm: "RSA-2048 Asymmetric Key Exchange",
-          severity: "CRITICAL",
-          threat: "Shor's quantum polynomial factorization breaks public key pairs retrospectively.",
-          lineMatch: "modulusLength: 2048,",
-          pqcReplacement: "ML-KEM-1024 (FIPS 203)",
-          mitigationSteps: "Transition immediate key encapsulation to Module-Lattice-Based KEM (FIPS 203).",
-          pqcReplacementCode: "nistLevel: 5, // FIPS 203 ML-KEM-1024",
-          isRemediated: false,
-        },
-        {
-          algorithm: "SHA-1 Integrity Hash",
-          severity: "HIGH",
-          threat: "Collision attack susceptibility accelerated by Grover's quantum search.",
-          lineMatch: "crypto.createHash('sha1')",
-          pqcReplacement: "SHA3-512",
-          mitigationSteps: "Deprecate legacy collision-prone hashes in favor of SHA3-512.",
-          pqcReplacementCode: "crypto.createHash('sha3-512')",
-          isRemediated: false,
-        },
-      ],
-    };
-  }, [auditResult]);
+  // Never invent an incident or findings when no audit result is supplied.
+  const hasAuditResult = auditResult !== null;
+  const effectiveAudit: AuditResult = auditResult || {
+    isVulnerable: false,
+    overallRiskScore: 0,
+    remediationSummary: "No audit result supplied. This is an unverified report template; no vulnerabilities or incident are asserted.",
+    vulnerabilities: [],
+  };
 
   // Determine active vulnerability severity
-  const isCritical = effectiveAudit.overallRiskScore >= 70;
-  const isHigh = effectiveAudit.overallRiskScore >= 35 && effectiveAudit.overallRiskScore < 70;
-  const isNominal = effectiveAudit.overallRiskScore < 35;
+  const isCritical = hasAuditResult && effectiveAudit.overallRiskScore >= 70;
+  const isHigh = hasAuditResult && effectiveAudit.overallRiskScore >= 35 && effectiveAudit.overallRiskScore < 70;
+  const isNominal = hasAuditResult && auditResult?.assessmentStatus === "VERIFIED" && effectiveAudit.overallRiskScore < 35;
 
   // Selected Cover Theme
   const [selectedTheme, setSelectedTheme] = useState<CoverTheme>("auto");
@@ -101,16 +77,16 @@ export function IncidentReportGenerator({
   const [customImageBase64, setCustomImageBase64] = useState<string | null>(null);
 
   // Report metadata form configuration
-  const [reportTitle, setReportTitle] = useState("POST-QUANTUM CRYPTOGRAPHIC INCIDENT & COMPLIANCE DOSSIER");
+  const [reportTitle, setReportTitle] = useState("POST-QUANTUM CRYPTOGRAPHIC REVIEW — DRAFT");
   const [incidentId, setIncidentId] = useState(`AEGIS-INC-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`);
-  const [classification, setClassification] = useState("TOP SECRET // PQC-COMPLIANCE // NOFORN");
+  const [classification, setClassification] = useState("UNCLASSIFIED // DRAFT — NOT AN INCIDENT CERTIFICATION");
   const [targetSystem, setTargetSystem] = useState(targetSnippetName);
-  const [assessorName, setAssessorName] = useState("Lead Cryptographic Security Officer");
-  const [organization, setOrganization] = useState("Aegis Quantum Defense Command");
-  const [scope, setScope] = useState("Asymmetric Key Encapsulation, TLS Handshake Logic & Integrity Hashes");
+  const [assessorName, setAssessorName] = useState("Not supplied");
+  const [organization, setOrganization] = useState("Not supplied");
+  const [scope, setScope] = useState("Not supplied");
   const [executiveNotes, setExecutiveNotes] = useState(
     effectiveAudit.remediationSummary ||
-    "Automated inspection reveals critical post-quantum cryptographic vulnerabilities in production key exchange primitives. Immediate migration to NIST FIPS 203 ML-KEM is required."
+    "No audit result supplied. This report template contains no verified findings and must not be treated as an incident assessment."
   );
 
   // Section inclusion flags
@@ -128,155 +104,79 @@ export function IncidentReportGenerator({
 
   // Generation status states
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [forensicHash, setForensicHash] = useState<string>("");
+  const [metadataDigest, setMetadataDigest] = useState<string>("");
   const [copiedHash, setCopiedHash] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  // Synthesize rich chronological session vulnerability timeline
+  // Use only supplied audit history. If history is absent, show one snapshot;
+  // never fabricate intermediate scan phases or historical risk changes.
   const timelinePoints: VulnerabilityTimelinePoint[] = useMemo(() => {
     if (auditHistory && auditHistory.length > 0) {
       const sorted = [...auditHistory].sort((a, b) => a.rawTimestamp - b.rawTimestamp);
       const baseTime = sorted[0].rawTimestamp;
-
       return sorted.map((entry, index) => {
         const elapsedSec = Math.max(0, Math.floor((entry.rawTimestamp - baseTime) / 1000));
         const mins = Math.floor(elapsedSec / 60).toString().padStart(2, "0");
         const secs = (elapsedSec % 60).toString().padStart(2, "0");
-        const timeOffset = `T+${mins}:${secs}`;
-
-        const activeVulns = entry.vulnerabilities.filter((v) => !v.isRemediated);
-        const criticalCount = activeVulns.filter((v) => v.severity === "CRITICAL").length;
-        const highCount = activeVulns.filter((v) => v.severity === "HIGH").length;
-        const mediumCount = activeVulns.filter((v) => v.severity === "MEDIUM" || v.severity === "LOW").length;
-        const remediatedCount = entry.vulnerabilities.filter((v) => v.isRemediated).length + (entry.remediationsPerformed?.length || 0);
-
-        const status: "CRITICAL" | "HIGH" | "NOMINAL" | "REMEDIATED" = 
+        const active = entry.vulnerabilities.filter((item) => !item.isRemediated);
+        const criticalCount = active.filter((item) => item.severity === "CRITICAL").length;
+        const highCount = active.filter((item) => item.severity === "HIGH").length;
+        const mediumCount = active.filter((item) => item.severity === "MEDIUM" || item.severity === "LOW").length;
+        const remediatedCount = entry.vulnerabilities.filter((item) => item.isRemediated).length +
+          (entry.remediationsPerformed?.length || 0);
+        const status: "CRITICAL" | "HIGH" | "NOMINAL" | "REMEDIATED" =
           entry.overallRiskScore >= 70 ? "CRITICAL" : entry.overallRiskScore >= 35 ? "HIGH" : "NOMINAL";
-
         return {
           id: entry.id,
-          timeOffset,
+          timeOffset: `T+${mins}:${secs}`,
           timestamp: entry.timestamp,
           rawTimestamp: entry.rawTimestamp,
-          label: entry.snippetName || `Audit Phase ${index + 1}`,
+          label: entry.snippetName || `Audit Snapshot ${index + 1}`,
           riskScore: entry.overallRiskScore,
           criticalCount,
           highCount,
           mediumCount,
-          totalVulnerabilities: activeVulns.length,
+          totalVulnerabilities: active.length,
           remediatedCount,
-          activeAlgorithms: Array.from(new Set(activeVulns.map((v) => v.algorithm))),
-          remediatedAlgorithms: entry.vulnerabilities.filter((v) => v.isRemediated).map((v) => v.pqcReplacement || v.algorithm),
+          activeAlgorithms: Array.from(new Set(active.map((item) => item.algorithm))),
+          remediatedAlgorithms: entry.vulnerabilities.filter((item) => item.isRemediated).map((item) => item.pqcReplacement || item.algorithm),
           status,
-          phase: index === 0 ? "Initial Discovery" : index === sorted.length - 1 ? "Active Verification" : "Syntax Analysis",
-          eventDescription: `Audit inspection of ${entry.snippetName}: ${activeVulns.length} active flaws, risk ${entry.overallRiskScore}%`,
+          phase: "Recorded audit snapshot",
+          eventDescription: `Supplied audit record: ${active.length} unresolved findings; risk score ${entry.overallRiskScore}.`,
         };
       });
     }
-
-    // Default synthesis if no previous audit history entries:
+    if (!auditResult) return [];
     const now = Date.now();
-    const critCount = effectiveAudit.vulnerabilities.filter((v) => v.severity === "CRITICAL" && !v.isRemediated).length;
-    const highCount = effectiveAudit.vulnerabilities.filter((v) => v.severity === "HIGH" && !v.isRemediated).length;
-    const remCount = effectiveAudit.vulnerabilities.filter((v) => v.isRemediated).length;
-    const allAlgos = Array.from(new Set(effectiveAudit.vulnerabilities.map((v) => v.algorithm)));
+    const active = effectiveAudit.vulnerabilities.filter((item) => !item.isRemediated);
+    const criticalCount = active.filter((item) => item.severity === "CRITICAL").length;
+    const highCount = active.filter((item) => item.severity === "HIGH").length;
+    const mediumCount = active.filter((item) => item.severity === "MEDIUM" || item.severity === "LOW").length;
+    return [{
+      id: "current-audit-snapshot",
+      timeOffset: "CURRENT",
+      timestamp: new Date(now).toLocaleTimeString(),
+      rawTimestamp: now,
+      label: targetSnippetName || "Supplied audit result",
+      riskScore: effectiveAudit.overallRiskScore,
+      criticalCount,
+      highCount,
+      mediumCount,
+      totalVulnerabilities: active.length,
+      remediatedCount: effectiveAudit.vulnerabilities.length - active.length,
+      activeAlgorithms: active.map((item) => item.algorithm),
+      remediatedAlgorithms: effectiveAudit.vulnerabilities.filter((item) => item.isRemediated).map((item) => item.pqcReplacement || item.algorithm),
+      status: effectiveAudit.overallRiskScore >= 70 ? "CRITICAL" : effectiveAudit.overallRiskScore >= 35 ? "HIGH" : "NOMINAL",
+      phase: "Single supplied snapshot",
+      eventDescription: "One supplied audit result; no historical scan phases are inferred.",
+    }];
+  }, [auditHistory, auditResult, effectiveAudit, targetSnippetName]);
 
-    return [
-      {
-        id: "step-0",
-        timeOffset: "T+00:00",
-        timestamp: new Date(now - 180000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-        rawTimestamp: now - 180000,
-        label: "Session Ingestion",
-        riskScore: 0,
-        criticalCount: 0,
-        highCount: 0,
-        mediumCount: 0,
-        totalVulnerabilities: 0,
-        remediatedCount: 0,
-        activeAlgorithms: [],
-        status: "NOMINAL",
-        phase: "Baseline Ingestion",
-        eventDescription: "Target cryptographic codebase boundary mapped and baseline parameters initialized.",
-      },
-      {
-        id: "step-1",
-        timeOffset: "T+00:45",
-        timestamp: new Date(now - 135000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-        rawTimestamp: now - 135000,
-        label: "AST Lexical Scan",
-        riskScore: 35,
-        criticalCount: 0,
-        highCount: Math.min(1, highCount),
-        mediumCount: 1,
-        totalVulnerabilities: 1,
-        remediatedCount: 0,
-        activeAlgorithms: allAlgos.slice(1, 2).length > 0 ? [allAlgos[1]] : ["SHA-1 Hash Primitive"],
-        status: "HIGH",
-        phase: "Static Syntax Audit",
-        eventDescription: "Parser discovered legacy hash primitive susceptible to Grover's quantum search speedup.",
-      },
-      {
-        id: "step-2",
-        timeOffset: "T+01:30",
-        timestamp: new Date(now - 90000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-        rawTimestamp: now - 90000,
-        label: "Asymmetric Key Audit",
-        riskScore: Math.max(68, effectiveAudit.overallRiskScore - 12),
-        criticalCount: Math.max(1, critCount),
-        highCount,
-        mediumCount: 1,
-        totalVulnerabilities: Math.max(1, critCount + highCount),
-        remediatedCount: 0,
-        activeAlgorithms: allAlgos.length > 0 ? allAlgos : ["RSA-2048 Asymmetric Key Exchange"],
-        status: "CRITICAL",
-        phase: "Key Encapsulation Probe",
-        eventDescription: "Isolated classical RSA/ECC modulus vulnerable to Shor's polynomial-time factoring.",
-      },
-      {
-        id: "step-3",
-        timeOffset: "T+02:45",
-        timestamp: new Date(now - 45000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-        rawTimestamp: now - 45000,
-        label: "HNDL Threat Profiling",
-        riskScore: effectiveAudit.overallRiskScore,
-        criticalCount: critCount,
-        highCount,
-        mediumCount: 0,
-        totalVulnerabilities: critCount + highCount,
-        remediatedCount: 0,
-        activeAlgorithms: allAlgos,
-        status: effectiveAudit.overallRiskScore >= 70 ? "CRITICAL" : "HIGH",
-        phase: "Harvest-Now-Decrypt-Later",
-        eventDescription: "Calculated exposure coefficient and retrospective decipherment liability.",
-      },
-      {
-        id: "step-4",
-        timeOffset: "T+03:50",
-        timestamp: new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-        rawTimestamp: now,
-        label: remCount > 0 ? "FIPS 203 Remediation" : "Final Incident Baseline",
-        riskScore: remCount > 0 ? Math.max(15, effectiveAudit.overallRiskScore - 45) : effectiveAudit.overallRiskScore,
-        criticalCount: Math.max(0, critCount - remCount),
-        highCount,
-        mediumCount: 0,
-        totalVulnerabilities: Math.max(0, effectiveAudit.vulnerabilities.filter((v) => !v.isRemediated).length),
-        remediatedCount: remCount,
-        activeAlgorithms: effectiveAudit.vulnerabilities.filter((v) => !v.isRemediated).map((v) => v.algorithm),
-        remediatedAlgorithms: effectiveAudit.vulnerabilities.filter((v) => v.isRemediated).map((v) => v.pqcReplacement || ""),
-        status: remCount > 0 ? "NOMINAL" : effectiveAudit.overallRiskScore >= 70 ? "CRITICAL" : "HIGH",
-        phase: remCount > 0 ? "NIST Verification" : "Incident Dossier Certified",
-        eventDescription: remCount > 0 
-          ? "Successfully migrated asymmetric key encapsulation to ML-KEM lattice boundary." 
-          : "Audit certified and packaged into formal incident report.",
-      },
-    ];
-  }, [auditHistory, effectiveAudit]);
 
-  // Compute live forensic checksum
+  // Compute live report metadata digest
   useEffect(() => {
-    computeReportHash(`${incidentId}-${effectiveAudit.overallRiskScore}-${effectiveAudit.vulnerabilities.length}-${targetSystem}`).then(setForensicHash);
-  }, [incidentId, effectiveAudit, targetSystem]);
+    computeReportHash(JSON.stringify({ incidentId, targetSystem, classification, audit: effectiveAudit })).then(setMetadataDigest);
+  }, [incidentId, effectiveAudit, targetSystem, classification]);
 
   // Determine which image path is active based on selection
   const activeCoverSrc = useMemo(() => {
@@ -288,11 +188,12 @@ export function IncidentReportGenerator({
     if (selectedTheme === "compliant") return compliantCoverImg;
     if (selectedTheme === "executive") return executiveCoverImg;
 
-    // "auto" mode: select by vulnerability profile
+    // Without a supplied audit, use a neutral executive cover rather than implying compliance.
+    if (!hasAuditResult || auditResult?.assessmentStatus !== "VERIFIED") return executiveCoverImg;
     if (isCritical) return criticalCoverImg;
     if (isHigh) return elevatedCoverImg;
     return compliantCoverImg;
-  }, [selectedTheme, isCritical, isHigh, customImageBase64]);
+  }, [selectedTheme, isCritical, isHigh, customImageBase64, hasAuditResult]);
 
   // Update target system when snippet name prop changes
   useEffect(() => {
@@ -332,6 +233,7 @@ export function IncidentReportGenerator({
         assessorName,
         organization,
         scope,
+        auditStatus: !hasAuditResult || auditResult?.assessmentStatus === "NOT_ASSESSED" ? "UNASSESSED" : auditResult?.assessmentStatus === "VERIFIED" ? "VERIFIED" : "UNVERIFIED",
         executiveNotes,
         coverImageBase64: base64Cover,
         timelineChartBase64,
@@ -378,8 +280,8 @@ export function IncidentReportGenerator({
 
   // Copy forensic hash
   const handleCopyHash = () => {
-    if (!forensicHash) return;
-    navigator.clipboard.writeText(forensicHash);
+    if (!metadataDigest) return;
+    navigator.clipboard.writeText(metadataDigest);
     setCopiedHash(true);
     setTimeout(() => setCopiedHash(false), 2000);
   };
@@ -460,6 +362,7 @@ export function IncidentReportGenerator({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md animate-fade-in">
+      {(!hasAuditResult || auditResult?.assessmentStatus !== "VERIFIED") && <div className="mx-6 mt-4 rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 text-amber-100 text-xs font-mono">{!hasAuditResult ? "NO AUDIT RESULT SUPPLIED — this is a blank report template." : "UNVERIFIED AUDIT INPUT — findings and scores are AI or heuristic suggestions, not validated scan results."} No FIPS compliance determination is made.</div>}
       <div className="bg-[#070c18] border border-[#14f7ff]/30 rounded-2xl w-full max-w-6xl max-h-[92vh] flex flex-col shadow-[0_0_50px_rgba(20,247,255,0.15)] overflow-hidden font-sans">
         
         {/* Top Header Bar */}
@@ -486,11 +389,11 @@ export function IncidentReportGenerator({
                     ? "bg-amber-950 text-amber-400 border-amber-800" 
                     : "bg-emerald-950 text-emerald-400 border-emerald-800"
                 }`}>
-                  {isCritical ? "CRITICAL BREACH PROFILE" : isHigh ? "ELEVATED RISK PROFILE" : "PQC COMPLIANT"}
+                  {!hasAuditResult ? "NO AUDIT DATA" : isCritical ? "CRITICAL FINDINGS REPORTED" : isHigh ? "ELEVATED FINDINGS REPORTED" : "LOW REPORTED RISK — NOT A COMPLIANCE CERTIFICATION"}
                 </span>
               </div>
               <p className="text-xs text-slate-400 font-mono mt-0.5">
-                AI Image Generation • Branded Multi-Page PDF Dossier • Forensic SHA-256 Sign-off
+                Optional cover art • Draft PDF report • Metadata SHA-256 digest (not a signature)
               </p>
             </div>
           </div>
@@ -579,7 +482,7 @@ export function IncidentReportGenerator({
                     Auto-Profile
                     {selectedTheme === "auto" && <Check className="w-3.5 h-3.5 text-[#14f7ff]" />}
                   </span>
-                  <span className="text-[9px] text-slate-500 mt-1">Adaptive to Score ({effectiveAudit.overallRiskScore}%)</span>
+                  <span className="text-[9px] text-slate-500 mt-1">{hasAuditResult ? `Adaptive to supplied score (${effectiveAudit.overallRiskScore}%)` : "Neutral cover; no audit supplied"}</span>
                 </button>
 
                 <button
@@ -624,10 +527,10 @@ export function IncidentReportGenerator({
                   }`}
                 >
                   <span className="font-bold flex items-center justify-between text-emerald-400">
-                    PQC Compliant
+                    Neutral Baseline
                     {selectedTheme === "compliant" && <Check className="w-3.5 h-3.5 text-emerald-400" />}
                   </span>
-                  <span className="text-[9px] text-slate-500 mt-1">Emerald Crystal Shield</span>
+                  <span className="text-[9px] text-slate-500 mt-1">Neutral Emerald Design</span>
                 </button>
 
                 <button
@@ -692,13 +595,13 @@ export function IncidentReportGenerator({
             {/* Quick Vulnerability Matrix Snapshot */}
             <div className="bg-[#0b1326] border border-white/10 rounded-xl p-4 space-y-3 font-mono">
               <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-white uppercase tracking-wider">Flaw Profile Summary</span>
-                <span className="text-xs font-extrabold text-[#14f7ff]">{effectiveAudit.overallRiskScore}% Risk</span>
+                <span className="text-xs font-bold text-white uppercase tracking-wider">Supplied Audit Summary</span>
+                <span className="text-xs font-extrabold text-[#14f7ff]">{hasAuditResult ? `${effectiveAudit.overallRiskScore}% supplied risk score` : "Risk not assessed"}</span>
               </div>
 
               <div className="space-y-1.5 text-[10.5px]">
                 <div className="flex justify-between text-slate-300">
-                  <span>Detected Cryptographic Flaws:</span>
+                  <span>Findings in supplied audit:</span>
                   <span className="font-bold text-white">{effectiveAudit.vulnerabilities.length}</span>
                 </div>
                 <div className="flex justify-between text-slate-300">
@@ -714,10 +617,8 @@ export function IncidentReportGenerator({
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-300">
-                  <span>NIST FIPS 203 Status:</span>
-                  <span className={`font-bold ${effectiveAudit.overallRiskScore < 35 ? "text-emerald-400" : "text-red-400"}`}>
-                    {effectiveAudit.overallRiskScore < 35 ? "COMPLIANT" : "NON-COMPLIANT"}
-                  </span>
+                  <span>FIPS 203 validation status:</span>
+                  <span className="font-bold text-amber-300">NOT VALIDATED BY THIS AUDIT</span>
                 </div>
               </div>
             </div>
@@ -794,7 +695,7 @@ export function IncidentReportGenerator({
                           className="w-full h-full object-cover"
                         />
                         <div className="absolute top-2 right-2 bg-black/75 border border-red-500/60 px-2 py-0.5 rounded text-[8px] text-red-400 font-bold">
-                          RISK {effectiveAudit.overallRiskScore}%
+                          {hasAuditResult ? `SUPPLIED RISK ${effectiveAudit.overallRiskScore}%` : "RISK NOT ASSESSED"}
                         </div>
                       </div>
 
@@ -822,7 +723,7 @@ export function IncidentReportGenerator({
                           </div>
                           <div className="flex justify-between">
                             <span className="text-slate-400">INTEGRITY HASH:</span>
-                            <span className="text-slate-400 font-mono">{forensicHash.slice(0, 24)}...</span>
+                            <span className="text-slate-400 font-mono">{metadataDigest.slice(0, 24)}...</span>
                           </div>
                         </div>
                       </div>
@@ -904,25 +805,25 @@ export function IncidentReportGenerator({
                         <div className="bg-[#0b1326] border border-white/10 p-1 rounded text-center">
                           <span className="block text-[6.5px] text-slate-400">INITIAL</span>
                           <span className="block text-[8.5px] font-bold text-slate-300">
-                            {timelinePoints.length > 0 ? (timelinePoints[0]?.riskScore ?? 0) : 0}%
+                            {hasAuditResult && timelinePoints.length > 0 ? `${timelinePoints[0]?.riskScore ?? 0}%` : "N/A"}
                           </span>
                         </div>
                         <div className="bg-[#0b1326] border border-red-500/30 p-1 rounded text-center">
-                          <span className="block text-[6.5px] text-slate-400">PEAK THREAT</span>
+                          <span className="block text-[6.5px] text-slate-400">PEAK REPORTED RISK</span>
                           <span className="block text-[8.5px] font-bold text-red-400">
-                            {timelinePoints.length > 0 ? Math.max(0, ...timelinePoints.map((p) => p.riskScore || 0)) : 0}%
+                            {hasAuditResult && timelinePoints.length > 0 ? `${Math.max(0, ...timelinePoints.map((p) => p.riskScore || 0))}%` : "N/A"}
                           </span>
                         </div>
                         <div className="bg-[#0b1326] border border-cyan-500/30 p-1 rounded text-center">
-                          <span className="block text-[6.5px] text-slate-400">ISOLATED</span>
+                          <span className="block text-[6.5px] text-slate-400">UNRESOLVED FINDINGS</span>
                           <span className="block text-[8.5px] font-bold text-[#14f7ff]">
-                            {timelinePoints.length > 0 ? Math.max(0, ...timelinePoints.map((p) => p.totalVulnerabilities || 0)) : 0} Flaws
+                            {hasAuditResult && timelinePoints.length > 0 ? Math.max(0, ...timelinePoints.map((p) => p.totalVulnerabilities || 0)) : "N/A"}
                           </span>
                         </div>
                         <div className="bg-[#0b1326] border border-emerald-500/30 p-1 rounded text-center">
                           <span className="block text-[6.5px] text-slate-400">REMEDIATED</span>
                           <span className="block text-[8.5px] font-bold text-emerald-400">
-                            {timelinePoints.length > 0 ? Math.max(0, ...timelinePoints.map((p) => p.remediatedCount || 0)) : 0} Done
+                            {hasAuditResult && timelinePoints.length > 0 ? Math.max(0, ...timelinePoints.map((p) => p.remediatedCount || 0)) : "N/A"}
                           </span>
                         </div>
                       </div>
@@ -1120,8 +1021,8 @@ export function IncidentReportGenerator({
                       </div>
 
                       <div className="border border-slate-300 bg-slate-50 p-2 rounded font-mono text-[7px] space-y-1">
-                        <span className="font-bold text-slate-800 block">FORENSIC AUDIT CHECKSUM (SHA-256):</span>
-                        <span className="text-slate-600 block break-all">{forensicHash}</span>
+                        <span className="font-bold text-slate-800 block">REPORT METADATA DIGEST (SHA-256):</span>
+                        <span className="text-slate-600 block break-all">{metadataDigest}</span>
                       </div>
 
                       {/* Sign-Off Blocks */}
@@ -1140,7 +1041,7 @@ export function IncidentReportGenerator({
 
                       <div className="border-t border-slate-200 pt-1 flex justify-between text-[7px] text-slate-400 font-mono">
                         <span>PAGE 5 OF 5</span>
-                        <span>FORENSIC CERTIFICATION SIGN-OFF</span>
+                        <span>DRAFT REVIEW / ACKNOWLEDGMENT</span>
                       </div>
                     </div>
                   )}
@@ -1203,6 +1104,7 @@ export function IncidentReportGenerator({
                         <option value="SECRET // RESTRICTED INFRASTRUCTURE">SECRET // RESTRICTED INFRASTRUCTURE</option>
                         <option value="CONFIDENTIAL // INTERNAL AUDIT">CONFIDENTIAL // INTERNAL AUDIT</option>
                         <option value="UNCLASSIFIED // FOR OFFICIAL USE ONLY">UNCLASSIFIED // FOR OFFICIAL USE ONLY</option>
+                        <option value="UNCLASSIFIED // DRAFT — NOT AN INCIDENT CERTIFICATION">UNCLASSIFIED // DRAFT — NOT AN INCIDENT CERTIFICATION</option>
                       </select>
                     </div>
 
@@ -1276,7 +1178,7 @@ export function IncidentReportGenerator({
                         { id: "timeline", label: "Session Vulnerability Timeline (Page 3)", checked: includeTimeline, set: setIncludeTimeline },
                         { id: "vuln", label: "Vulnerability Matrix (Page 4)", checked: includeVulnerabilities, set: setIncludeVulnerabilities },
                         { id: "roadmap", label: "NIST Roadmap (Page 5)", checked: includeRemediationPlan, set: setIncludeRemediationPlan },
-                        { id: "signoff", label: "Forensic Sign-Off (Page 5)", checked: includeSignOff, set: setIncludeSignOff },
+                        { id: "signoff", label: "Draft Review / Acknowledgment (Page 5)", checked: includeSignOff, set: setIncludeSignOff },
                       ].map((item) => (
                         <label key={item.id} className="flex items-center gap-2 text-slate-300 cursor-pointer select-none bg-[#060b17] p-2 rounded border border-white/5 hover:border-white/15">
                           <input
@@ -1302,7 +1204,7 @@ export function IncidentReportGenerator({
                 <Lock className="w-4 h-4 text-[#14f7ff]" />
                 <span className="text-slate-400 text-[10px]">SHA-256 Checksum:</span>
                 <code className="text-[#14f7ff] text-[10px] bg-black/50 px-2 py-0.5 rounded max-w-[140px] sm:max-w-[200px] truncate">
-                  {forensicHash}
+                  {metadataDigest}
                 </code>
                 <button
                   type="button"

@@ -47,6 +47,9 @@ export class QuantumCircuit {
   parameters: Map<string, number> = new Map();
 
   constructor(numQubits: number) {
+    if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 14) {
+      throw new Error("QuantumCircuit supports 1 to 14 qubits in the statevector simulator.");
+    }
     this.numQubits = numQubits;
   }
 
@@ -150,6 +153,17 @@ export class QuantumCircuit {
     return this;
   }
 
+  phase(target: number, angle: number): this {
+    if (!Number.isFinite(angle)) throw new Error("Phase angle must be finite.");
+    this.instructions.push({
+      id: `Phase_${target}_${this.instructions.length}`,
+      type: "Phase",
+      targets: [target],
+      paramValue: angle,
+    });
+    return this;
+  }
+
   cnot(control: number, target: number): this {
     this.instructions.push({
       id: `CNOT_${control}_${target}_${this.instructions.length}`,
@@ -166,6 +180,16 @@ export class QuantumCircuit {
       type: "CZ",
       controls: [control],
       targets: [target],
+    });
+    return this;
+  }
+
+  swap(qubitA: number, qubitB: number): this {
+    if (qubitA === qubitB) throw new Error("SWAP requires two distinct qubits.");
+    this.instructions.push({
+      id: `SWAP_${qubitA}_${qubitB}_${this.instructions.length}`,
+      type: "SWAP",
+      targets: [qubitA, qubitB],
     });
     return this;
   }
@@ -207,9 +231,31 @@ export class QuantumCircuit {
     initialState?: QuantumState,
     noiseModel?: { errorRate: number; type: "depolarizing" | "phase_damping" }
   ): QuantumState {
+    if (initialState && initialState.numQubits !== this.numQubits) {
+      throw new Error("Initial state qubit count must match the circuit.");
+    }
+    if (noiseModel && (!Number.isFinite(noiseModel.errorRate) || noiseModel.errorRate < 0 || noiseModel.errorRate > 1)) {
+      throw new Error("Noise errorRate must be a finite number in [0, 1].");
+    }
     const state = initialState ? initialState.clone() : QuantumState.groundState(this.numQubits);
 
     for (const inst of this.instructions) {
+      if (!Array.isArray(inst.targets) || inst.targets.length === 0 ||
+          inst.targets.some((qubit) => !Number.isInteger(qubit) || qubit < 0 || qubit >= this.numQubits)) {
+        throw new Error(`Invalid target qubit in instruction ${inst.id}.`);
+      }
+      if (inst.controls && inst.controls.some((qubit) =>
+        !Number.isInteger(qubit) || qubit < 0 || qubit >= this.numQubits)) {
+        throw new Error(`Invalid control qubit in instruction ${inst.id}.`);
+      }
+      if (["CNOT", "CZ", "CRy"].includes(inst.type) &&
+          (!inst.controls || inst.controls.length !== 1 || inst.targets.length !== 1 || inst.controls[0] === inst.targets[0])) {
+        throw new Error(`Controlled gate ${inst.id} requires one distinct control and target.`);
+      }
+      if (inst.type === "SWAP" && (inst.targets.length !== 2 || inst.targets[0] === inst.targets[1])) {
+        throw new Error("SWAP requires two distinct target qubits.");
+      }
+
       // Resolve parameter if dynamic
       let val = inst.paramValue ?? 0;
       if (inst.paramName && this.parameters.has(inst.paramName)) {
@@ -256,11 +302,26 @@ export class QuantumCircuit {
         case "CRy":
           state.applyControlledGate(QuantumGates.Ry(val), inst.controls![0], inst.targets[0]);
           break;
+        case "SWAP":
+          if (inst.targets.length !== 2 || inst.targets[0] === inst.targets[1]) {
+            throw new Error("SWAP instruction requires two distinct target qubits.");
+          }
+          state.applyCNOT(inst.targets[0], inst.targets[1]);
+          state.applyCNOT(inst.targets[1], inst.targets[0]);
+          state.applyCNOT(inst.targets[0], inst.targets[1]);
+          break;
+        default:
+          throw new Error(`Unsupported circuit instruction: ${String(inst.type)}`);
       }
 
       if (noiseModel && noiseModel.errorRate > 0) {
-        for (const target of inst.targets) {
-          state.applyDepolarizingNoise(target, noiseModel.errorRate);
+        const affectedQubits = new Set([...(inst.controls || []), ...inst.targets]);
+        for (const qubit of affectedQubits) {
+          if (noiseModel.type === "phase_damping") {
+            state.applyPhaseDampingNoise(qubit, noiseModel.errorRate);
+          } else {
+            state.applyDepolarizingNoise(qubit, noiseModel.errorRate);
+          }
         }
       }
     }
@@ -274,7 +335,12 @@ export class QuantumCircuit {
     let cnotCount = 0;
 
     for (const inst of this.instructions) {
-      if (inst.type === "CNOT" || inst.type === "CZ" || inst.type === "CRy") {
+      if (inst.type === "SWAP") {
+        const [a, b] = inst.targets;
+        const step = Math.max(qubitTime[a], qubitTime[b]) + 1;
+        qubitTime[a] = step;
+        qubitTime[b] = step;
+      } else if (inst.type === "CNOT" || inst.type === "CZ" || inst.type === "CRy") {
         cnotCount++;
         const c = inst.controls![0];
         const t = inst.targets[0];

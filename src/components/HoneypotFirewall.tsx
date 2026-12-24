@@ -356,13 +356,13 @@ export function HoneypotFirewall() {
                 <p className="text-[10px] text-slate-400">OpenSSH 8.4p1 Emulation</p>
               </div>
             </div>
-            <span className="bg-emerald-950/80 text-emerald-400 border border-emerald-700/50 px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider animate-pulse">
-              Port :2222 Active
+            <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${status.sshOnline ? "bg-emerald-950/80 text-emerald-400 border border-emerald-700/50" : "bg-slate-900 text-slate-400 border border-slate-700"}`}>
+              Port :{status.sshPort} {status.sshOnline ? "LISTENING" : "OFFLINE"}
             </span>
           </div>
           <div className="mt-3 pt-3 border-t border-white/5 flex justify-between items-center text-[10px] text-slate-300">
             <span>Protocol: SSH-2.0</span>
-            <span className="text-[#14f7ff] font-bold">Auto-Drop on Probe</span>
+            <span className={status.autoBlockEnabled ? "text-emerald-400 font-bold" : "text-slate-400"}>{status.autoBlockEnabled ? "Auto-Block Enabled" : "Auto-Block Disabled"}</span>
           </div>
         </div>
 
@@ -378,13 +378,13 @@ export function HoneypotFirewall() {
                 <p className="text-[10px] text-slate-400">Cisco IOS / Telstar 11N</p>
               </div>
             </div>
-            <span className="bg-emerald-950/80 text-emerald-400 border border-emerald-700/50 px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider animate-pulse">
-              Port :2323 Active
+            <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${status.telnetOnline ? "bg-emerald-950/80 text-emerald-400 border border-emerald-700/50" : "bg-slate-900 text-slate-400 border border-slate-700"}`}>
+              Port :{status.telnetPort} {status.telnetOnline ? "LISTENING" : "OFFLINE"}
             </span>
           </div>
           <div className="mt-3 pt-3 border-t border-white/5 flex justify-between items-center text-[10px] text-slate-300">
             <span>Interactive Shell & Trap</span>
-            <span className="text-amber-400 font-bold">Cred Harvesting</span>
+            <span className="text-amber-400 font-bold">Credential Capture</span>
           </div>
         </div>
 
@@ -400,13 +400,13 @@ export function HoneypotFirewall() {
                 <p className="text-[10px] text-slate-400">/.env, /admin, /wp-login</p>
               </div>
             </div>
-            <span className="bg-purple-950/80 text-purple-300 border border-purple-700/50 px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider">
-              13 Traps Active
+            <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${status.webTrapsOnline ? "bg-purple-950/80 text-purple-300 border border-purple-700/50" : "bg-slate-900 text-slate-400 border border-slate-700"}`}>
+              {status.webTrapsOnline ? "13 Traps Online" : "TRAPS OFFLINE"}
             </span>
           </div>
           <div className="mt-3 pt-3 border-t border-white/5 flex justify-between items-center text-[10px] text-slate-300">
             <span>HTTP Honeytoken Pool</span>
-            <span className="text-purple-400 font-bold">Instant IP Ban</span>
+            <span className={status.autoBlockEnabled ? "text-purple-400 font-bold" : "text-slate-400"}>{status.autoBlockEnabled ? "Auto-Block Enabled" : "Manual Review"}</span>
           </div>
         </div>
 

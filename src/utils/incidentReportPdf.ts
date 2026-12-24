@@ -9,7 +9,7 @@ export interface IncidentReportConfig {
   assessorName: string;
   organization: string;
   scope: string;
-  auditStatus: "ASSESSED" | "UNASSESSED";
+  auditStatus: "VERIFIED" | "UNVERIFIED" | "UNASSESSED";
   executiveNotes: string;
   coverImageBase64?: string;
   coverThemeName?: string;
@@ -567,7 +567,8 @@ export async function generateIncidentReportPdf(
   const pageHeight = 297;
   const margin = 16;
   const contentWidth = pageWidth - margin * 2;
-  const hasAuditResult = config.auditStatus === "ASSESSED";
+  const hasAuditResult = config.auditStatus !== "UNASSESSED";
+  const isVerifiedAudit = config.auditStatus === "VERIFIED";
 
   const now = new Date();
   const dateFormatted = now.toLocaleDateString("en-US", {
@@ -833,10 +834,10 @@ export async function generateIncidentReportPdf(
     doc.text("INCIDENT SEVERITY", margin + 4, currentY + 6);
     doc.setFontSize(11);
     doc.setTextColor(accentR, accentG, accentB);
-    doc.text(!hasAuditResult ? "UNASSESSED" : isCritical ? "CRITICAL (TIER-1)" : isHigh ? "ELEVATED (TIER-2)" : "LOW REPORTED RISK", margin + 4, currentY + 14);
+    doc.text(!hasAuditResult ? "UNASSESSED" : !isVerifiedAudit ? "UNVERIFIED" : isCritical ? "CRITICAL (TIER-1)" : isHigh ? "ELEVATED (TIER-2)" : "LOW REPORTED RISK", margin + 4, currentY + 14);
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
-    doc.text(hasAuditResult ? `Supplied risk score: ${audit.overallRiskScore}/100` : "Risk not assessed", margin + 4, currentY + 20);
+    doc.text(!hasAuditResult ? "Risk not assessed" : `${isVerifiedAudit ? "Verified" : "Unverified"} reported risk score: ${audit.overallRiskScore}/100`, margin + 4, currentY + 20);
 
     // Card 2: Vulnerabilities Detected
     const activeVulns = audit.vulnerabilities.filter((v) => !v.isRemediated).length;
@@ -846,7 +847,7 @@ export async function generateIncidentReportPdf(
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
-    doc.text(hasAuditResult ? "DETECTED FLAWS" : "AUDIT DATA", margin + cardWidth + 7, currentY + 6);
+    doc.text(!hasAuditResult ? "AUDIT DATA" : isVerifiedAudit ? "DETECTED FLAWS" : "UNVERIFIED FINDINGS", margin + cardWidth + 7, currentY + 6);
     doc.setFontSize(11);
     doc.setTextColor(activeVulns > 0 ? 239 : 16, activeVulns > 0 ? 68 : 185, activeVulns > 0 ? 68 : 129);
     doc.text(hasAuditResult ? `${audit.vulnerabilities.length} Total Findings` : "NOT ASSESSED", margin + cardWidth + 7, currentY + 14);
@@ -863,8 +864,8 @@ export async function generateIncidentReportPdf(
     doc.setTextColor(100, 116, 139);
     doc.text("NIST COMPLIANCE", margin + (cardWidth + 3) * 2 + 4, currentY + 6);
     doc.setFontSize(10);
-    doc.setTextColor(!hasAuditResult ? 100 : activeVulns === 0 ? 16 : 239, !hasAuditResult ? 116 : activeVulns === 0 ? 185 : 68, !hasAuditResult ? 139 : activeVulns === 0 ? 129 : 68);
-    doc.text(!hasAuditResult ? "NOT ASSESSED" : activeVulns === 0 ? "NO OPEN FINDINGS" : "OPEN FINDINGS", margin + (cardWidth + 3) * 2 + 4, currentY + 14);
+    doc.setTextColor(!isVerifiedAudit ? 180 : activeVulns === 0 ? 16 : 239, !isVerifiedAudit ? 120 : activeVulns === 0 ? 185 : 68, !isVerifiedAudit ? 40 : activeVulns === 0 ? 129 : 68);
+    doc.text(!isVerifiedAudit ? "NOT VERIFIED" : activeVulns === 0 ? "NO OPEN FINDINGS" : "OPEN FINDINGS", margin + (cardWidth + 3) * 2 + 4, currentY + 14);
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
     doc.text("SP 800-224 Deadline: 2026-Q4", margin + (cardWidth + 3) * 2 + 4, currentY + 20);
@@ -1102,9 +1103,11 @@ export async function generateIncidentReportPdf(
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      hasAuditResult
-        ? "Findings shown below are from the supplied audit data; this report is not a compliance certification."
-        : "No audit data was supplied. No cryptographic scan or compliance assessment is represented in this report.",
+      !hasAuditResult
+        ? "No audit data was supplied. No cryptographic scan or compliance assessment is represented in this report."
+        : isVerifiedAudit
+          ? "Findings shown below are from the supplied assessment; this report is not a standards certification."
+          : "Findings shown below are unverified AI or heuristic suggestions, not validated scan results or a compliance assessment.",
       margin,
       currentY
     );
@@ -1124,6 +1127,19 @@ export async function generateIncidentReportPdf(
       doc.setFontSize(8);
       doc.setTextColor(146, 64, 14);
       doc.text("Risk and compliance status are unassessed; no zero-finding conclusion is made.", margin + 6, currentY + 17);
+    } else if (!isVerifiedAudit && audit.vulnerabilities.length === 0) {
+      doc.setFillColor(255, 251, 235);
+      doc.rect(margin, currentY, contentWidth, 24, "F");
+      doc.setDrawColor(253, 230, 138);
+      doc.rect(margin, currentY, contentWidth, 24);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.setTextColor(146, 64, 14);
+      doc.text("NO FINDINGS RETURNED BY UNVERIFIED REVIEW", margin + 6, currentY + 10);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(146, 64, 14);
+      doc.text("This does not establish cryptographic safety or FIPS compliance.", margin + 6, currentY + 17);
     } else if (audit.vulnerabilities.length === 0) {
       doc.setFillColor(248, 250, 252);
       doc.rect(margin, currentY, contentWidth, 24, "F");

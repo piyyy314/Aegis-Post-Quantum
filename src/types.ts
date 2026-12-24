@@ -52,6 +52,7 @@ export interface AuditVulnerability {
   pqcReplacement: string;
   mitigationSteps: string;
   pqcReplacementCode?: string;
+  replacementStatus?: "NOT_GENERATED" | "GENERATED_UNVERIFIED" | "APPROVED" | "APPLIED_UNVERIFIED";
   isRemediated?: boolean;
 }
 
@@ -60,6 +61,9 @@ export interface AuditResult {
   overallRiskScore: number;
   remediationSummary: string;
   vulnerabilities: AuditVulnerability[];
+  assessmentStatus?: "VERIFIED" | "UNVERIFIED" | "NOT_ASSESSED";
+  provenance?: string;
+  generated?: boolean;
 }
 
 export interface AuditHistoryEntry {
@@ -72,6 +76,8 @@ export interface AuditHistoryEntry {
   remediationsPerformed: string[];
   initialVulnerabilitiesCount: number;
   vulnerabilities: AuditVulnerability[];
+  assessmentStatus?: "VERIFIED" | "UNVERIFIED" | "NOT_ASSESSED";
+  provenance?: string;
 }
 
 export interface VulnerabilityTimelinePoint {
@@ -107,6 +113,8 @@ export interface HoneypotLogEntry {
   command?: string;
   blocked: boolean;
   firewallRule?: string;
+  provenance?: "OBSERVED_CONNECTION" | "SIMULATION";
+  enforcementScope?: "APPLICATION_LEDGER_ONLY" | "NONE";
   severity: "INFO" | "WARN" | "CRITICAL";
 }
 
@@ -116,7 +124,7 @@ export interface FirewallRule {
   reason: string;
   firewallTool: "iptables" | "ufw" | "ip-route" | "kernel-socket";
   commandExecuted: string;
-  executionStatus: "EXECUTED" | "CONTAINER_ENFORCED" | "ACTIVE";
+  executionStatus: "EXECUTED" | "CONTAINER_ENFORCED" | "ACTIVE" | "NOT_ENFORCED";
   bannedAt: string;
   packetsDropped: number;
   active: boolean;
@@ -132,6 +140,8 @@ export interface HoneypotStatus {
   totalCredentialsHarvested: number;
   totalMaliciousCommands: number;
   bannedIpsCount: number;
+  applicationBlockLedgerCount?: number;
+  hostFirewallEnforced?: boolean;
   autoBlockEnabled: boolean;
 }
 
@@ -163,7 +173,7 @@ export interface InspectedPacket {
       trapName: string;
       credentialsCaptured?: { username?: string; password?: string };
       commandInjected?: string;
-      firewallAction: "BLOCKED_IPTABLES" | "HONEYPOT_DECOY_CAPTURED" | "NOMINAL";
+      firewallAction: "SIMULATED_BLOCK" | "HONEYPOT_DECOY_CAPTURED" | "NOMINAL";
       mitreAttackTactic: string;
     };
   };

@@ -220,11 +220,15 @@ export function HoneypotFirewall() {
   const handleClearAll = async () => {
     if (!confirm("Are you sure you want to flush all firewall rules?")) return;
     try {
-      await fetch("/api/firewall/clear-all", { method: "POST" });
+      const response = await fetch("/api/firewall/clear-all", { method: "POST" });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.success !== true) {
+        throw new Error(result?.error || `Clear request failed (HTTP ${response.status})`);
+      }
       setFirewallRules([]);
       showToast("Application block ledger cleared; host firewall unchanged.", "success");
-    } catch (err: any) {
-      showToast("Failed to clear rules", "error");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Failed to clear rules", "error");
     }
   };
 

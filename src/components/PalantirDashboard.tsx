@@ -16,7 +16,7 @@ import {
 
 interface BlockUpdate {
   type: string;
-  provenance?: "SIMULATION" | "LIVE_SOURCE" | "UNAVAILABLE";
+  provenance?: "SIMULATION" | "LIVE_SOURCE" | "UNAVAILABLE" | "UNVERIFIED";
   block: number;
   hash: string;
   txCount: number;
@@ -115,7 +115,7 @@ export function PalantirDashboard() {
     newSocket.on("telemetry_update", (data: BlockUpdate) => {
       setBlocks(prev => {
         // Prevent duplicate blocks
-        if (prev.some(b => b.block === data.block)) return prev;
+        if (prev.some(b => b.block === data.block && b.provenance === data.provenance)) return prev;
         const list = [data, ...prev];
         return list.slice(0, 8); // Keep last 8 blocks
       });
@@ -206,7 +206,7 @@ export function PalantirDashboard() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="lg:col-span-3 rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 text-amber-100 text-xs font-mono">
-        DEMO LEDGER — blocks and decryption-test events are synthetic local fixtures. Socket connectivity does not prove blockchain consensus, ML-KEM execution, packet interception, or production threat monitoring.
+        PROVENANCE NOTICE — operator-triggered demo blocks and decryption-test events are synthetic local fixtures. RPC-fed blocks are tagged LIVE_SOURCE only after a provider response is observed; this does not prove ML-KEM execution, packet interception, or production threat monitoring.
       </div>
       {/* Settings / Controls Column */}
       <div className="lg:col-span-1 space-y-6">
@@ -236,14 +236,14 @@ export function PalantirDashboard() {
             <div className="bg-[#0e162d] rounded-lg p-3.5 border border-[#14f7ff]/5 flex justify-between items-center">
               <div>
                 <span className="block text-xs font-mono text-white uppercase tracking-wider">RPC provider status</span>
-                <span className="block text-[10px] text-white/30 truncate max-w-[140px]">{status.rpcConfigured ? "Configured endpoint (URL withheld)" : "No RPC endpoint configured"}</span>
+                <span className="block text-[10px] text-white/30 truncate max-w-[140px]">{status.rpcConfigured ? "Configured endpoint (URL withheld)" : status.isRealRPC ? "Local default endpoint responding" : "No RPC endpoint configured"}</span>
               </div>
               <span className={`px-2 py-0.5 rounded text-[9px] font-mono uppercase ${
                 status.isRealRPC 
                   ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" 
                   : "bg-amber-500/10 text-amber-500 border border-amber-500/20"
               }`}>
-                {status.isRealRPC ? "RPC response observed" : status.rpcConfigured ? "Configured; not verified" : "Unavailable"}
+                {status.isRealRPC ? (status.rpcConfigured ? "Configured RPC response observed" : "Local RPC response observed") : status.rpcConfigured ? "Configured; not verified" : "Unavailable"}
               </span>
             </div>
 
@@ -294,7 +294,7 @@ export function PalantirDashboard() {
           <div className="flex items-center justify-between mb-4 border-b border-white/5 pb-3">
             <div className="flex items-center gap-2">
               <Blocks className="w-5 h-5 text-emerald-400" />
-              <h3 className="font-mono text-sm font-semibold text-white uppercase tracking-wider">Local Demo Ledger</h3>
+              <h3 className="font-mono text-sm font-semibold text-white uppercase tracking-wider">Block Event Ledger</h3>
             </div>
             <span className="font-mono text-[10.5px] text-[#14f7ff]/60 flex items-center gap-1.5">
               <span className={`w-1.5 h-1.5 rounded-full ${connected ? "bg-emerald-400 animate-pulse" : "bg-red-500"}`}></span>
@@ -306,7 +306,7 @@ export function PalantirDashboard() {
             {blocks.length === 0 ? (
               <div className="h-full flex flex-col justify-center items-center text-center p-6 border border-white/5 bg-[#060a13] rounded-lg">
                 <Cpu className="w-8 h-8 text-white/10 mb-2 animate-spin" style={{ animationDuration: '8s' }} />
-                <p className="font-mono text-xs text-white/40 uppercase">Waiting for first post-quantum block parameters...</p>
+                <p className="font-mono text-xs text-white/40 uppercase">Waiting for first RPC or demo block event...</p>
                 <p className="text-[10px] text-white/25 mt-1">Press "Mine Simulated Telemetry Block" to bypass waiting intervals.</p>
               </div>
             ) : (
@@ -314,7 +314,8 @@ export function PalantirDashboard() {
                 <thead>
                   <tr className="border-b border-white/10 text-[#14f7ff]/70 text-[9px] uppercase tracking-wider">
                     <th className="py-2.5 px-3">Block Height</th>
-                    <th className="py-2.5 px-3">Synthetic record digest</th>
+                    <th className="py-2.5 px-3">Block hash / record digest</th>
+                    <th className="py-2.5 px-3">Provenance</th>
                     <th className="py-2.5 px-3 text-right">Transactions</th>
                     <th className="py-2.5 px-3 text-right">Timestamp</th>
                   </tr>
@@ -327,6 +328,7 @@ export function PalantirDashboard() {
                         {i === 0 && <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 text-[8px] py-0.5 px-1 rounded ml-1.5 uppercase font-bold text-center">latest</span>}
                       </td>
                       <td className="py-2 px-3 select-all cursor-copy font-mono text-xs text-[#14f7ff] tracking-tight">{formatHash(b.hash)}</td>
+                      <td className="py-2 px-3 text-[9px] uppercase">{b.provenance || "UNVERIFIED"}</td>
                       <td className="py-2 px-3 text-right text-white font-bold">{b.txCount} txs</td>
                       <td className="py-2 px-3 text-right text-slate-400">{new Date(b.timestamp * 1000).toLocaleTimeString()}</td>
                     </tr>

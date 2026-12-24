@@ -530,7 +530,7 @@ VULNERABILITY DETAILS LEDGER (${auditResult.vulnerabilities.length} issues detec
 `;
 
     if (auditResult.vulnerabilities.length === 0) {
-      report += `No post-quantum cryptographic vulnerabilities detected in this namespace.\n`;
+      report += `No supported heuristic pattern matched. This unverified review does not establish cryptographic safety or compliance.\n`;
     } else {
       auditResult.vulnerabilities.forEach((vuln, index) => {
         report += `${index + 1}. [${vuln.severity} RISK] ALGORITHM: ${vuln.algorithm}

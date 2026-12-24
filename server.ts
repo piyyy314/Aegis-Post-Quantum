@@ -4,23 +4,83 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import dotenv from "dotenv";
 import { createServer } from "http";
+import { isApiRequestAuthorized, isLoopbackAddress, parseAllowedOrigins } from "./server/security";
 import { Server } from "socket.io";
 import { ethers } from "ethers";
-import { FirewallManager, HoneypotEngine } from "./server/honeypot";
+import { FirewallManager, HoneypotEngine, isValidIp } from "./server/honeypot";
 
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
+const BIND_HOST = process.env.AEGIS_BIND_HOST || "127.0.0.1";
+const API_TOKEN = process.env.AEGIS_API_TOKEN || "";
+const IS_LOOPBACK_BIND = BIND_HOST === "127.0.0.1" || BIND_HOST === "::1" || BIND_HOST === "localhost";
+if (!IS_LOOPBACK_BIND && API_TOKEN.length < 32) {
+  throw new Error("Non-loopback binding requires AEGIS_API_TOKEN with at least 32 characters.");
+}
+if (API_TOKEN && API_TOKEN.length < 32) {
+  throw new Error("AEGIS_API_TOKEN must contain at least 32 characters.");
+}
 
-app.use(express.json());
+// Lightweight per-process API rate limit. External deployments must also
+// enforce distributed rate limits at the trusted gateway.
+const apiRateWindows = new Map<string, { startedAt: number; count: number }>();
+app.use("/api", (req, res, next) => {
+  const now = Date.now();
+  const key = req.socket.remoteAddress || "unknown";
+  const current = apiRateWindows.get(key);
+  if (!current || now - current.startedAt >= 60_000) {
+    if (apiRateWindows.size >= 10_000) {
+      for (const [address, window] of apiRateWindows) {
+        if (now - window.startedAt >= 60_000) apiRateWindows.delete(address);
+      }
+    }
+    if (apiRateWindows.size >= 10_000 && !current) {
+      return res.status(503).json({ error: "API rate limiter capacity reached; retry later." });
+    }
+    apiRateWindows.set(key, { startedAt: now, count: 1 });
+  } else if (current.count >= 120) {
+    res.setHeader("Retry-After", "60");
+    return res.status(429).json({ error: "API rate limit exceeded." });
+  } else {
+    current.count++;
+  }
+  next();
+});
+
+// Local-only by default. When exposed behind a trusted gateway, the gateway must
+// inject AEGIS_API_TOKEN; do not ship this token to browser code.
+app.use("/api", (req, res, next) => {
+  const authorization = req.header("authorization") || "";
+  const candidate = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!isApiRequestAuthorized(candidate, API_TOKEN, IS_LOOPBACK_BIND && !API_TOKEN)) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  next();
+});
+
+app.use(express.json({ limit: "256kb" }));
 
 // Initialize HTTP server and socket.io for real-time telemetry stream
 const httpServer = createServer(app);
+const allowedOrigins = parseAllowedOrigins(
+  process.env.AEGIS_ALLOWED_ORIGINS || "http://localhost:3000,http://127.0.0.1:3000"
+);
 const io = new Server(httpServer, {
-  cors: {
-    origin: "*",
+  cors: { origin: Array.from(allowedOrigins) },
+  allowRequest: (req, callback) => {
+    const origin = req.headers.origin;
+    const remote = req.socket.remoteAddress || "";
+    callback(null, origin ? allowedOrigins.has(origin) : isLoopbackAddress(remote));
   },
+});
+io.use((socket, next) => {
+  const header = socket.handshake.headers.authorization || "";
+  const headerToken = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const authToken = typeof socket.handshake.auth?.token === "string" ? socket.handshake.auth.token : "";
+  if (isApiRequestAuthorized(authToken || headerToken, API_TOKEN, IS_LOOPBACK_BIND && !API_TOKEN)) return next();
+  next(new Error("Unauthorized"));
 });
 
 // Initialize Honeypot Subsystem and Firewall Enforcer
@@ -28,7 +88,9 @@ const firewall = new FirewallManager(io);
 const honeypot = new HoneypotEngine(firewall, io);
 
 // Mount Web Decoy Honeypot Traps (e.g. /admin, /.env, /wp-login.php, etc.)
-app.use(honeypot.createWebHoneypotMiddleware());
+if (process.env.AEGIS_ENABLE_WEB_HONEYPOT === "true") {
+  app.use(honeypot.createWebHoneypotMiddleware());
+}
 
 
 // Secure RPC Connection via Local Auth Proxy
@@ -52,7 +114,8 @@ try {
             block: blockNumber,
             hash: blockInfo.hash,
             txCount: blockInfo.transactions.length,
-            timestamp: blockInfo.timestamp || Math.floor(Date.now() / 1000)
+            timestamp: blockInfo.timestamp || Math.floor(Date.now() / 1000),
+            provenance: "LIVE_SOURCE"
           });
         }
       } catch (error: any) {
@@ -60,7 +123,7 @@ try {
       }
     });
   }).catch(() => {
-    console.log(`[!] Ethers secure RPC offline at ${RPC_URL}. Fallback to simulated Secure Quantum Ledger.`);
+    console.log(`[!] Ethers secure RPC offline at ${RPC_URL}. No live RPC connection; no blockchain ledger is available.`);
     isRealRPC = false;
   });
 } catch (error) {
@@ -81,62 +144,22 @@ const broadcastSimulatedBlock = () => {
     block: simulatedBlockHeight,
     hash: hash,
     txCount: txCount,
-    timestamp: Math.floor(Date.now() / 1000)
+    timestamp: Math.floor(Date.now() / 1000),
+    provenance: "SIMULATION"
   };
   io.emit("telemetry_update", blockData);
   return blockData;
 };
 
-// Stream simulated blocks every 8 seconds when offline
-setInterval(() => {
-  if (!isRealRPC) {
-    broadcastSimulatedBlock();
-  }
-}, 8000);
-
-const SATCOM_INTERCEPT_EVENTS = [
-  { type: "MITM_INTERCEPT", message: "PCKT_7877: TELNET CLNT -> SRV | Raw: 'show interface'", severity: "INFO" },
-  { type: "MITM_INTERCEPT", message: "PCKT_8369: IP 192.168.1.42 -> 192.168.1.100 [PROTO: PORT 23] - Unencrypted command channel active.", severity: "WARN" },
-  { type: "MITM_INTERCEPT", message: "PCKT_4672: IP 10.0.0.42 -> 192.168.1.100 [PROTO: HTTPS] - Client Hello TLSv1.3 [ENCRYPTED - NO INTERCEPT]", severity: "INFO" },
-  { type: "MITM_INTERCEPT", message: "PCKT_7542: HTTP RESP | Body: '{\"status\": \"DEGRADED\", \"modem_temp\": \"54.2 C\", \"snr\": \"9.4 dB\"}'", severity: "INFO" },
-  { type: "MITM_INTERCEPT", message: "PCKT_7774: IP 192.168.1.42 -> 192.168.1.100 [PROTO: HTTP] - GET /api/v1/system_status.json", severity: "INFO" },
-  { type: "MITM_INTERCEPT", message: "PCKT_2327: DNS Exfiltration Payload Found in Subdomain Base64: 'Zmx1eF9kZXRlY3RfZGF0YQ=='", severity: "WARN" },
-  { type: "MITM_INTERCEPT", message: "PCKT_5663: IP 192.168.1.100 -> 8.8.8.8 [PROTO: DNS] - Query: 'telemetry-upload.telstar11n.exfil.org'", severity: "WARN" },
-  { type: "MITM_INTERCEPT", message: "PCKT_8058: MODBUS/VSAT Slave -> Master | STATUS: ACK (BUC_LEVEL=OK, LNB_TEMP=32.4C)", severity: "INFO" },
-  { type: "MITM_INTERCEPT", message: "PCKT_9795: MODBUS/VSAT Master -> Slave | CMD: SET_UPLINK_GAIN 12.5dB [STIA_OVERRIDE_CAPABILITY]", severity: "WARN" },
-  { type: "MITM_INTERCEPT", message: "PCKT_6889: HTTP BODY DATA DETECTED | Raw: '{user: \"admin\", pass: \"S@tCom123!\"}' [ALERT: PLAIN-TEXT PASSWORD EXPOSED]", severity: "CRITICAL" },
-  { type: "GPS_OP_EVENT", message: "BROADCASTING_FALSE_TELEMETRY | COORDS: [45.34011, -75.63116] (Telstar 11N / Ottawa Sector)", severity: "CRITICAL" },
-  { type: "GPS_OP_EVENT", message: "CEASED_FALSE_TELEMETRY | COORDS: [45.34011, -75.63116] (Telstar 11N / Ottawa Sector)", severity: "INFO" }
-];
-
-// Simulated Threat Intelligence Feed from Aegis
-let eventIndex = 0;
-setInterval(() => {
-  if (Math.random() > 0.4) {
-    const event = SATCOM_INTERCEPT_EVENTS[eventIndex];
-    eventIndex = (eventIndex + 1) % SATCOM_INTERCEPT_EVENTS.length;
-    io.emit("security_alert", {
-      type: event.type,
-      message: event.message,
-      severity: event.severity
-    });
-  } else {
-    const ping = Math.floor(Math.random() * 15) + 1;
-    io.emit("security_alert", {
-      type: "IDS_LOG",
-      message: `Dropped ${ping} unauthorized packets at perimeter firewall.`,
-      severity: "INFO"
-    });
-  }
-}, 8000);
-
+// No synthetic blocks are emitted automatically. Use the explicit local demo action only.
 // Set up WebSocket connections
 io.on("connection", (socket) => {
   console.log("[+] Secure connection established to Dashboard UI.");
 
   // Broadcast current state to newly connected client
   socket.emit("status_update", {
-    rpcUrl: RPC_URL,
+    rpcConfigured: Boolean(process.env.SECURE_RPC_URL),
+    provenance: isRealRPC ? "LIVE_SOURCE" : "UNAVAILABLE",
     isRealRPC: isRealRPC,
     uptime: process.uptime()
   });
@@ -148,11 +171,15 @@ io.on("connection", (socket) => {
   });
 
   // Red team penetration alert triggers
-  socket.on("test_decryption", (data: { packetCount?: number }) => {
-    const packets = data?.packetCount || Math.floor(Math.random() * 20) + 5;
+  socket.on("test_decryption", (data: { packetCount?: number } = {}) => {
+    const requestedPackets = data?.packetCount ?? 10;
+    const packets = Number.isInteger(requestedPackets) && requestedPackets >= 1 && requestedPackets <= 1000
+      ? requestedPackets
+      : 10;
     io.emit("security_alert", {
-      type: "DECRYPTION_ATTEMPT",
-      message: `Aegis Quantum Firewall blocked interceptor trying to parse ${packets} TLS Handshake signatures.`,
+      type: "SIMULATED_DECRYPTION_EVENT",
+      provenance: "SIMULATION",
+      message: `SIMULATION ONLY: operator-triggered demo event with ${packets} synthetic TLS handshake records. No decryption attempt was observed or blocked.`,
       severity: "WARN"
     });
   });
@@ -187,7 +214,9 @@ app.get("/api/config", (req, res) => {
   res.json({
     geminiConfigured: !!process.env.GEMINI_API_KEY,
     isRealRPC,
-    rpcUrl: RPC_URL
+    rpcConfigured: Boolean(process.env.SECURE_RPC_URL),
+    provenance: isRealRPC ? "LIVE_SOURCE" : "UNAVAILABLE",
+    rpcEndpointSource: process.env.SECURE_RPC_URL ? "CONFIGURED" : "LOCAL_DEFAULT"
   });
 });
 
@@ -206,11 +235,18 @@ app.get("/api/firewall/rules", (req, res) => {
   res.json(firewall.getRules());
 });
 
-// Block IP manually or dynamically via system firewall (iptables, ufw, ip-route)
+// Record an application-level block request. Host firewall enforcement is disabled.
 app.post("/api/firewall/block", async (req, res) => {
-  const { ip, reason, tool } = req.body;
-  if (!ip) {
-    return res.status(400).json({ error: "IP address is required." });
+  const body = req.body || {};
+  const { ip, reason, tool } = body;
+  if (typeof ip !== "string" || !isValidIp(ip)) {
+    return res.status(400).json({ error: "A valid IPv4 or IPv6 address is required." });
+  }
+  if (reason !== undefined && (typeof reason !== "string" || reason.length > 240)) {
+    return res.status(400).json({ error: "reason must be a string of at most 240 characters." });
+  }
+  if (tool !== undefined && !["iptables", "ufw", "ip-route"].includes(tool)) {
+    return res.status(400).json({ error: "tool must be iptables, ufw, or ip-route." });
   }
 
   try {
@@ -219,7 +255,7 @@ app.post("/api/firewall/block", async (req, res) => {
       reason || "Manual Operator Firewall Enforcement",
       tool || "iptables"
     );
-    res.json({ success: true, rule });
+    res.status(202).json({ success: false, recorded: true, enforced: false, message: "Recorded in the application ledger only; host firewall was not modified.", rule });
   } catch (error: any) {
     res.status(500).json({ error: error.message || "Failed to block IP" });
   }
@@ -227,14 +263,15 @@ app.post("/api/firewall/block", async (req, res) => {
 
 // Unban IP and remove firewall rule
 app.post("/api/firewall/unban", async (req, res) => {
-  const { ip } = req.body;
-  if (!ip) {
+  const body = req.body || {};
+  const { ip } = body;
+  if (typeof ip !== "string" || !isValidIp(ip)) {
     return res.status(400).json({ error: "IP address is required." });
   }
 
   try {
     const success = await firewall.unbanIp(ip);
-    res.json({ success, ip });
+    res.json({ success, ip, enforced: false, scope: "APPLICATION_LEDGER_ONLY" });
   } catch (error: any) {
     res.status(500).json({ error: error.message || "Failed to unban IP" });
   }
@@ -242,29 +279,54 @@ app.post("/api/firewall/unban", async (req, res) => {
 
 // Toggle auto-block on honeypot connection
 app.post("/api/firewall/toggle-autoblock", (req, res) => {
-  const { enabled } = req.body;
-  firewall.setAutoBlock(!!enabled);
-  res.json({ success: true, autoBlock: firewall.isAutoBlockEnabled() });
+  const { enabled } = req.body || {};
+  if (enabled === true) {
+    firewall.setAutoBlock(false);
+    return res.status(409).json({
+      success: false,
+      autoBlock: false,
+      enforced: false,
+      message: "Automatic host blocking is disabled until a separately reviewed privileged adapter is implemented."
+    });
+  }
+  firewall.setAutoBlock(false);
+  res.json({ success: true, autoBlock: false, enforced: false });
 });
 
 // Clear all active firewall rules
 app.post("/api/firewall/clear-all", (req, res) => {
   firewall.clearAllRules();
-  res.json({ success: true });
+  res.json({ success: true, enforced: false, scope: "APPLICATION_LEDGER_ONLY" });
 });
 
 // Simulate Honeypot Intrusion and Firewall Enforcement for interactive testing
 app.post("/api/honeypot/simulate-attack", async (req, res) => {
-  const { type, ip, username, password, command } = req.body;
+  const body = req.body || {};
+  const { type = "ssh", ip, username, password, command } = body;
+  if (!["ssh", "telnet", "web", "satcom"].includes(type)) {
+    return res.status(400).json({ error: "type must be ssh, telnet, web, or satcom." });
+  }
+  if (ip !== undefined && (typeof ip !== "string" || !isValidIp(ip))) {
+    return res.status(400).json({ error: "ip must be a valid IPv4 or IPv6 address." });
+  }
+  for (const [field, value, limit] of [
+    ["username", username, 128],
+    ["password", password, 128],
+    ["command", command, 1024]
+  ] as const) {
+    if (value !== undefined && (typeof value !== "string" || value.length > limit)) {
+      return res.status(400).json({ error: `${field} must be a string of at most ${limit} characters.` });
+    }
+  }
   try {
     const log = await honeypot.simulateAttack({
-      type: type || "ssh",
+      type,
       ip,
       username,
       password,
       command
     });
-    res.json({ success: true, log, status: honeypot.getStatus() });
+    res.json({ success: true, provenance: "SIMULATION", log, status: honeypot.getStatus() });
   } catch (error: any) {
     res.status(500).json({ error: error.message || "Attack simulation failed" });
   }
@@ -273,129 +335,110 @@ app.post("/api/honeypot/simulate-attack", async (req, res) => {
 
 // AI Cryptographic Audit API Endpoint
 function runOfflineComplianceAudit(code: string) {
-  const vulnerabilities: any[] = [];
-  
-  if (code.includes("modulusLength: 1024")) {
-    vulnerabilities.push({
-      algorithm: "RSA-1024",
+  const rules = [
+    {
+      algorithm: "RSA-1024 key material",
+      pattern: /\bmodulusLength\s*:\s*1024\b/i,
       severity: "CRITICAL",
-      threat: "Quantum Cryptanalysis Threat: modulus size (1024 bits) is insecure against both classical cryptanalysis and Shor's quantum algorithm. Failure Channel: Shor's algorithm can factor the modulus and recover private keys.",
-      lineMatch: "modulusLength: 1024,",
-      pqcReplacement: "ML-KEM-768 or ML-KEM-1024 (FIPS 203)",
-      mitigationSteps: "Post-Quantum Remediation Selection: Transition to ML-KEM-768 or ML-KEM-1024. If relying on native Node.js crypto, utilize a PQC-compatible provider or library implementing NIST FIPS 203/204/205 standards. Immediate migration to FIPS 203 (ML-KEM/Kyber) is required for key encapsulation mechanisms, or hybrid schemes should be implemented if immediate FIPS-compliant library support is pending.",
-      pqcReplacementCode: "modulusLength: 3072, // Temporary fallback (Immediate transition to FIPS 203 ML-KEM recommended)"
-    });
-  }
-
-  if (code.includes("modulusLength: 2048")) {
-    vulnerabilities.push({
-      algorithm: "RSA-2048 Modulus Length",
-      severity: "CRITICAL",
-      threat: "Quantum Cryptanalysis Threat: Harvesting of active user session packages recorded. Active exchanges are vulnerable to retroactive decryption by Shor's algorithm.",
-      lineMatch: "modulusLength: 2048,",
-      pqcReplacement: "ML-KEM-1024 (Kyber-1024)",
-      mitigationSteps: "Transition recommended: Immediately migrate standard asymmetric RSA-2048 key exchange structures to NIST FIPS 203 ML-KEM-1024 to secure sessions against retroactive quantum cryptanalysis.",
-      pqcReplacementCode: "nistLevel: 5, // Upgraded to FIPS 203 ML-KEM-1024 (NIST Level 5) standard"
-    });
-  }
-
-  if (code.includes("modulusLength: 0")) {
-    vulnerabilities.push({
-      algorithm: "RSA",
-      severity: "CRITICAL",
-      threat: "Quantum computers can break RSA via Shor's algorithm, rendering asymmetric encryption useless.",
-      lineMatch: "const options = { modulusLength: 0, // Fast generation",
-      pqcReplacement: "ML-KEM (FIPS 203)",
-      mitigationSteps: "Remove RSA infrastructure entirely and migrate to Module-Lattice-Based Key-Encapsulation Mechanism (ML-KEM).",
-      pqcReplacementCode: "const options = { nistLevel: 3 }; // Upgraded to ML-KEM-768 standard"
-    });
-  }
-
-  if (code.includes("crypto.generateKeyPairSync('rsa'")) {
-    vulnerabilities.push({
-      algorithm: "RSA Key Generation",
-      severity: "CRITICAL",
-      threat: "Shor's algorithm can factor the modulus and recover private keys. Insecure against both classical cryptanalysis and Shor's quantum algorithm.",
-      lineMatch: "return crypto.generateKeyPairSync('rsa', options);",
-      pqcReplacement: "ML-KEM-768 or ML-KEM-1024 (FIPS 203)",
-      mitigationSteps: "Transition to ML-KEM-768 or ML-KEM-1024. If relying on native Node.js crypto, utilize a PQC-compatible provider or library implementing NIST FIPS 203/204/205 standards.",
-      pqcReplacementCode: "// Transition to ML-KEM-768 or ML-KEM-1024 (FIPS 203 Key Encapsulation standard)\n  return mlKemStream.createKeyPair({ nistLevel: 3 });"
-    });
-  }
-
-  if (code.includes("crypto.generateKeyPairSync('ml-kem-768'")) {
-    vulnerabilities.push({
-      algorithm: "crypto.generateKeyPairSync RSA fallback",
-      severity: "CRITICAL",
-      threat: "Invalid algorithm usage and reliance on legacy RSA key derivation patterns.",
-      lineMatch: "return crypto.generateKeyPairSync('ml-kem-768', { modulusLength: 0 });",
-      pqcReplacement: "ML-KEM-768",
-      mitigationSteps: "Utilize a NIST-approved PQC library capable of handling FIPS 203 key encapsulation.",
-      pqcReplacementCode: "return mlKemStream.createKeyPair({ nistLevel: 3 });"
-    });
-  }
-
-  if (code.includes("crypto.createHash('sha1')")) {
-    vulnerabilities.push({
+      score: 90,
+      threat: "RSA-1024 is below modern classical security recommendations and is also vulnerable to a sufficiently capable fault-tolerant quantum computer running Shor's algorithm.",
+      replacement: "For key establishment, evaluate ML-KEM (FIPS 203). For signatures, evaluate ML-DSA (FIPS 204) or SLH-DSA (FIPS 205). These are different primitives, not drop-in replacements.",
+      mitigation: "Identify the cryptographic operation, protocol, key lifecycle, and interoperability constraints. Replace weak RSA-1024 only through a reviewed protocol migration."
+    },
+    {
+      algorithm: "RSA-2048 key material",
+      pattern: /\bmodulusLength\s*:\s*2048\b/i,
+      severity: "MEDIUM",
+      score: 50,
+      threat: "RSA-2048 is not considered broken by current classical attacks, but it is not post-quantum secure. Harvest-now-decrypt-later exposure depends on whether an attacker can collect protected traffic and whether confidentiality must persist.",
+      replacement: "ML-KEM (FIPS 203) for key establishment; ML-DSA (FIPS 204) or SLH-DSA (FIPS 205) for signatures.",
+      mitigation: "Inventory use by purpose. Do not replace RSA signatures with ML-KEM; design a protocol-appropriate migration and consider hybrid key establishment."
+    },
+    {
       algorithm: "SHA-1",
-      severity: "CRITICAL",
-      threat: "Collision vulnerability and susceptibility to Grover's algorithm acceleration.",
-      lineMatch: "crypto.createHash('sha1')",
-      pqcReplacement: "SHA3-512",
-      mitigationSteps: "Replace SHA-1 with a collision-resistant function like SHA3-512.",
-      pqcReplacementCode: "crypto.createHash('sha3-512')"
-    });
-  }
-
-  if (code.includes("crypto.createHash('md5')")) {
-    vulnerabilities.push({
+      pattern: /createHash\s*\(\s*["']sha1["']\s*\)/i,
+      severity: "HIGH",
+      score: 75,
+      threat: "SHA-1 is collision-broken for security-sensitive uses. This finding is a classical cryptographic weakness, not evidence of a quantum attack.",
+      replacement: "Use a modern hash such as SHA-256 or SHA-3 where the protocol permits.",
+      mitigation: "Replace SHA-1 in signatures, certificates, and integrity-sensitive identifiers after checking protocol compatibility."
+    },
+    {
       algorithm: "MD5",
-      severity: "CRITICAL",
-      threat: "Total loss of collision resistance and cryptographic obsolescence.",
-      lineMatch: "crypto.createHash('md5')",
-      pqcReplacement: "SHA3-512",
-      mitigationSteps: "Immediately deprecate MD5 and utilize SHA3-512 for secondary integrity checks.",
-      pqcReplacementCode: "crypto.createHash('sha3-512')"
-    });
+      pattern: /createHash\s*\(\s*["']md5["']\s*\)/i,
+      severity: "HIGH",
+      score: 75,
+      threat: "MD5 is collision-broken for security-sensitive uses. This finding is a classical cryptographic weakness, not evidence of a quantum attack.",
+      replacement: "Use a modern hash such as SHA-256 or SHA-3 where the protocol permits.",
+      mitigation: "Remove MD5 from security-sensitive integrity and signature workflows; assess compatibility before changing non-security identifiers."
+    },
+    {
+      algorithm: "Diffie-Hellman / ECDH key establishment",
+      pattern: /createECDH\s*\(|createDiffieHellman\s*\(|diffieHellman\s*\(/i,
+      severity: "HIGH",
+      score: 75,
+      threat: "Classical DH/ECDH key establishment is not post-quantum secure against a sufficiently capable fault-tolerant quantum computer. The finding does not show that a live session was intercepted.",
+      replacement: "Evaluate ML-KEM (FIPS 203) or a protocol-approved hybrid key-establishment design.",
+      mitigation: "Map the exact protocol and peer support. ML-KEM is for key encapsulation, not digital signatures."
+    }
+  ];
+
+  const findings: any[] = [];
+  const lines = code.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    for (const rule of rules) {
+      if (!rule.pattern.test(line)) continue;
+      rule.pattern.lastIndex = 0;
+      findings.push({
+        algorithm: rule.algorithm,
+        severity: rule.severity,
+        threat: rule.threat,
+        lineMatch: line.trim().slice(0, 500),
+        lineNumber: index + 1,
+        pqcReplacement: rule.replacement,
+        mitigationSteps: rule.mitigation,
+        pqcReplacementCode: "",
+        replacementStatus: "NOT_GENERATED",
+        isRemediated: false
+      });
+      break;
+    }
   }
 
-  if (code.includes("STIA LINK BUDGET TACTICAL UTILITY") || code.includes("calculate_link_budget")) {
-    vulnerabilities.push({
-      algorithm: "Unencrypted IPoS SatCom Channel",
-      severity: "HIGH",
-      threat: "Uplink and downlink transmission parameters are calculated correctly, but transmitted in cleartext. Adversaries can sniff or inject false telemetry coordinates (OP_TELSTAR_MITM).",
-      lineMatch: 'print("--- STIA LINK BUDGET TACTICAL UTILITY ---")',
-      pqcReplacement: "ML-KEM-1024 Quantum Tunneling",
-      mitigationSteps: "Incorporate quantum-safe encapsulation tunnels (ML-KEM-1024) and digitally sign VSAT MODBUS control commands.",
-      pqcReplacementCode: 'print("--- STIA LINK BUDGET TACTICAL UTILITY ---")\n    # SECURED VIA ML-KEM-1024 LATTICE HYBRID TUNNEL'
-    });
-  }
-
-  if (vulnerabilities.length === 0) {
-    vulnerabilities.push({
-      algorithm: "Legacy Cryptography Channel",
-      severity: "HIGH",
-      threat: "Static session configurations lack quantum-resistant signing or encapsulation frameworks.",
-      lineMatch: code.split('\n')[0] || "class ClassicCryptoScheme {",
-      pqcReplacement: "ML-KEM / ML-DSA",
-      mitigationSteps: "Inject post-quantum encapsulation layers to shield private key payloads from harvesting attacks.",
-      pqcReplacementCode: "/* Aegis Quantum-Safe Layer Added */\n" + (code.split('\n')[0] || "")
-    });
-  }
+  const overallRiskScore = findings.reduce((score, finding) => {
+    const rule = rules.find((item) => item.algorithm === finding.algorithm);
+    return Math.max(score, rule?.score || 0);
+  }, 0);
 
   return {
-    isVulnerable: true,
-    overallRiskScore: 88,
-    remediationSummary: "Aegis local deterministic engine active. Dynamic quantum audit completed successfully. Vulnerabilities matching detected code segments have been isolated.",
-    vulnerabilities
+    analysisType: "HEURISTIC_STATIC_SCAN",
+    assessmentStatus: "UNVERIFIED",
+    provenance: "OFFLINE_HEURISTIC",
+    generated: false,
+    isVulnerable: findings.length > 0,
+    overallRiskScore,
+    remediationSummary: findings.length
+      ? "UNVERIFIED OFFLINE HEURISTIC REVIEW: supported patterns were flagged for manual review; this does not prove exploitability or provide a complete software composition analysis."
+      : "UNVERIFIED OFFLINE HEURISTIC REVIEW: no supported pattern matched. This does not establish cryptographic safety or compliance.",
+    vulnerabilities: findings,
+    limitations: [
+      "Substring and line-pattern scanning only; no AST or data-flow analysis.",
+      "May miss aliases, wrappers, indirect calls, configuration-driven algorithms, and dependency implementations.",
+      "Does not verify runtime reachability, protocol context, or FIPS validation.",
+      "Does not generate safe drop-in replacement code."
+    ]
   };
 }
 
 app.post("/api/audit-code", async (req, res) => {
-  const { code } = req.body;
+  const { code } = req.body || {};
 
-  if (!code || code.trim().length === 0) {
+  if (typeof code !== "string" || code.trim().length === 0) {
     return res.status(400).json({ error: "Code content is required." });
+  }
+  if (code.length > 200000) {
+    return res.status(413).json({ error: "Code sample exceeds the 200,000 character limit." });
   }
 
   if (!process.env.GEMINI_API_KEY) {
@@ -403,18 +446,13 @@ app.post("/api/audit-code", async (req, res) => {
   }
 
   try {
-    const prompt = `Perform a rigorous Post-Quantum Cryptographic (PQC) Compliance Audit on the following source code. Search for quantum-vulnerable algorithms (such as RSA, SHA-1, MD5, ECC, Diffie-Hellman) that are susceptible to Shor's or Grover's algorithm. For each issue found, specify the exact line Match (substring) and provide a corresponding PQC-compliant replace string (the replacement code) that can directly cure that issue when substituted.
-
-Code Content:
-\`\`\`
-${code}
-\`\`\``;
+    const prompt = `Review the source for cryptographic risks and clearly distinguish classical weaknesses from quantum-related exposure. Shor's algorithm is relevant to RSA and discrete-log key establishment/signatures; Grover's algorithm affects brute-force search and symmetric security margins, not SHA-1/MD5 collision attacks. Do not label SHA-1 or MD5 as quantum-vulnerable; describe their classical collision weaknesses. Do not classify an RSA key size unless the source explicitly establishes it. For every finding, cite an exact source substring and explain uncertainty. Do not invent a drop-in replacement: ML-KEM is for key establishment, while ML-DSA/SLH-DSA are signatures.\n\nCode Content:\n\`\`\`\n${code}\n\`\`\``;
 
     const response = await getAiClient().models.generateContent({
       model: "gemini-3.8-flash",
       contents: prompt,
       config: {
-        systemInstruction: "You are Aegis-AI, an expert post-quantum cryptographic auditor. Ensure strict adherence to NIST PQC standards (FIPS 203, 204, 205). Provide specific vulnerabilities in JSON format. Ensure 'lineMatch' is a exact substring from the code, and 'pqcReplacementCode' is the direct replacement code string that correctly fixes that line while maintaining code syntax.",
+        systemInstruction: "You are a cautious cryptographic code reviewer. Report only findings supported by exact source evidence. Do not claim a quantum attack occurred, do not treat RSA-2048 as currently broken, do not confuse ML-KEM key establishment with digital signatures, and do not invent drop-in replacement code. Use an empty findings list when no supported issue is found. State limitations and uncertainty.",
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
@@ -437,7 +475,7 @@ ${code}
               description: "List of detected cryptographic risks.",
               items: {
                 type: Type.OBJECT,
-                required: ["algorithm", "severity", "threat", "lineMatch", "pqcReplacement", "mitigationSteps", "pqcReplacementCode"],
+                required: ["algorithm", "severity", "threat", "lineMatch", "pqcReplacement", "mitigationSteps"],
                 properties: {
                   algorithm: {
                     type: Type.STRING,
@@ -463,10 +501,6 @@ ${code}
                     type: Type.STRING,
                     description: "Brief instructions or plan to guide the transition."
                   },
-                  pqcReplacementCode: {
-                    type: Type.STRING,
-                    description: "The exact post-quantum/safe code replacement block that will substitute 'lineMatch' directly in the code editor."
-                  }
                 }
               }
             }
@@ -479,8 +513,26 @@ ${code}
     text = text.replace(/```json/gi, "").replace(/```/g, "").trim();
     try {
       const parsed = JSON.parse(text);
+      const vulnerabilities = Array.isArray(parsed.vulnerabilities)
+        ? parsed.vulnerabilities.map((finding: any) => ({
+            ...finding,
+            pqcReplacementCode: "",
+            replacementStatus: "NOT_GENERATED",
+            isRemediated: false
+          }))
+        : [];
       res.setHeader("Content-Type", "application/json");
-      res.json(parsed);
+      const aiSummary = typeof parsed.remediationSummary === "string" ? parsed.remediationSummary.trim() : "";
+      res.json({
+        ...parsed,
+        remediationSummary: aiSummary
+          ? `UNVERIFIED AI REVIEW: ${aiSummary} This output is not a validated scan or compliance determination.`
+          : "UNVERIFIED AI REVIEW: no validated scan or compliance determination is available.",
+        vulnerabilities,
+        assessmentStatus: "UNVERIFIED",
+        provenance: "AI_GENERATED_FROM_UNVERIFIED_INPUT",
+        generated: true
+      });
     } catch (parseErr) {
       console.warn("AI response was not valid JSON, returning offline audit fallback.");
       res.json(runOfflineComplianceAudit(code));
@@ -537,51 +589,67 @@ app.get("/api/report/cover-assets", (_req, res) => {
 
 // Incident Report - AI Executive Summary Enhancement
 app.post("/api/report/enhance-summary", async (req, res) => {
-  const { riskScore, vulnerabilities, targetSystem } = req.body;
-  const isCriticalRisk = (riskScore || 0) >= 70;
-  const fallbackSummary = `EXECUTIVE APPRAISAL: A targeted post-quantum cryptographic risk analysis on "${targetSystem || "Target Infrastructure"}" revealed a threat rating of ${riskScore || 85}%. ${isCriticalRisk ? "CRITICAL ACTION MANDATED: Cryptographic assets are vulnerable to Harvest-Now-Decrypt-Later (HNDL) quantum cryptanalysis. Shor's factorization will break asymmetric session keys." : "Moderate exposure detected; transition to hybrid key encapsulation (FIPS 203) recommended."} Immediate migration to NIST standardized post-quantum schemes (ML-KEM, ML-DSA) is ordered per NIST SP 800-224 directives.`;
+  const body = req.body || {};
+  const suppliedRisk = body.riskScore;
+  const riskScore = Number.isFinite(suppliedRisk) ? Math.max(0, Math.min(100, Math.round(suppliedRisk))) : null;
+  const targetSystem = typeof body.targetSystem === "string" ? body.targetSystem.slice(0, 160) : "Unspecified system";
+  const vulnerabilities = Array.isArray(body.vulnerabilities) ? body.vulnerabilities.slice(0, 100) : [];
+  const fallbackSummary = `Summary generation unavailable. Supplied risk score: ${riskScore === null ? "not provided" : riskScore + "/100"}. Supplied findings: ${vulnerabilities.length}. This endpoint does not independently validate findings; no compromise or active quantum attack is asserted.`;
 
-  if (!process.env.GEMINI_API_KEY) {
-    return res.json({ summary: fallbackSummary });
+  if (!process.env.GEMINI_API_KEY || vulnerabilities.length === 0) {
+    return res.json({ summary: fallbackSummary, provenance: "UNVERIFIED_INPUT", generated: false });
   }
 
   try {
-    const prompt = `You are the Chief Cryptographic Security Officer at Aegis Defense Systems.
-Write an authoritative, high-impact 3-4 sentence Executive Summary narrative for an official Incident Report Dossier.
-System: "${targetSystem || "Production Gateway"}"
-Risk Score: ${riskScore}/100
-Vulnerabilities: ${JSON.stringify(vulnerabilities || [])}
-Emphasize NIST SP 800-224 compliance, Shor's algorithm threat, Harvest-Now-Decrypt-Later (HNDL) risk, and mandatory transition to FIPS 203 ML-KEM and FIPS 204 ML-DSA.`;
+    const prompt = `Write a cautious executive summary using only the supplied, unverified findings. Do not infer a breach, active attack, exploitability, or quantum capability. Distinguish key establishment (ML-KEM, FIPS 203) from digital signatures (ML-DSA, FIPS 204; SLH-DSA, FIPS 205). State uncertainty and recommend validation.
+System: "${targetSystem}"
+Risk Score supplied by caller: ${riskScore === null ? "not provided" : riskScore + "/100"}
+Unverified findings: ${JSON.stringify(vulnerabilities)}`;
 
     const aiCall = getAiClient().models.generateContent({
       model: "gemini-3.8-flash",
       contents: prompt,
       config: {
-        systemInstruction: "You are a senior cryptographic defense auditor writing executive summaries for classified incident reports. Be direct, authoritative, and precise.",
+        systemInstruction: "You are a cautious technical report writer. Never invent findings, threat status, standards requirements, or compromise. Explicitly identify unverified user-supplied inputs and distinguish key encapsulation from signatures.",
         temperature: 0.7,
       }
-    }).catch((err) => {
-      console.warn("AI summary generation error caught:", err.message);
-      return { text: fallbackSummary };
+    }).then((response) => ({
+      text: response.text?.trim() || "",
+      generated: true as const,
+    })).catch((err) => {
+      console.warn("AI summary generation error caught:", err instanceof Error ? err.name : "UnknownError");
+      return { text: fallbackSummary, generated: false as const };
     });
 
-    const timeoutPromise = new Promise<{ text?: string }>((resolve) => 
-      setTimeout(() => resolve({ text: fallbackSummary }), 2800)
+    const timeoutPromise = new Promise<{ text: string; generated: false }>((resolve) =>
+      setTimeout(() => resolve({ text: fallbackSummary, generated: false }), 2800)
     );
 
     const aiResponse = await Promise.race([aiCall, timeoutPromise]);
-    const summaryText = aiResponse.text?.trim() || fallbackSummary;
-    res.json({ summary: summaryText });
-  } catch (error: any) {
-    console.warn("AI summary generation error, falling back to deterministic summary:", error.message);
-    res.json({ summary: fallbackSummary });
+    if (!aiResponse.generated || !aiResponse.text) {
+      return res.json({ summary: fallbackSummary, provenance: "UNVERIFIED_INPUT", generated: false });
+    }
+    return res.json({
+      summary: aiResponse.text,
+      provenance: "AI_SUMMARY_FROM_UNVERIFIED_INPUT",
+      generated: true
+    });
+  } catch (error: unknown) {
+    console.warn("AI summary generation error, falling back to deterministic summary:", error instanceof Error ? error.name : "UnknownError");
+    return res.json({ summary: fallbackSummary, provenance: "UNVERIFIED_INPUT", generated: false });
   }
 });
 
 // Incident Report - Custom AI Cover Image Generation Endpoint
 app.post("/api/report/generate-cover", async (req, res) => {
-  const { prompt, riskScore, incidentId } = req.body;
-  const score = riskScore || 50;
+  const body = req.body || {};
+  const prompt = typeof body.prompt === "string" ? body.prompt.slice(0, 1000) : "";
+  const riskScore = body.riskScore;
+  const incidentId = typeof body.incidentId === "string" ? body.incidentId.slice(0, 128) : undefined;
+  if (riskScore !== undefined && (!Number.isFinite(riskScore) || riskScore < 0 || riskScore > 100)) {
+    return res.status(400).json({ error: "riskScore must be a number from 0 to 100." });
+  }
+  const score = riskScore ?? 50;
   let fallbackAsset = "/src/assets/images/elevated_risk_cover_1790134997166.jpg";
   if (score >= 70) {
     fallbackAsset = "/src/assets/images/critical_breach_cover_1790134985155.jpg";
@@ -637,49 +705,52 @@ app.post("/api/report/generate-cover", async (req, res) => {
 // Custom Advanced Quantum AI Models Registry & Telemetry Endpoint
 app.get("/api/quantum-ai/models", (req, res) => {
   res.json({
-    status: "ONLINE",
+    status: "SIMULATOR_ONLY",
+    provenance: "SIMULATION",
+    backend: "classical-statevector-simulator",
+    quantumHardwareConnected: false,
     engineVersion: "Aegis QML Core v4.0.2",
     models: [
       {
         id: "vqc",
         name: "AegisVQC",
-        type: "Variational Quantum Neural Network",
+        type: "Classical statevector VQC simulation",
         featureMap: "Angle & Phase Embedding",
         gradientMethod: "Exact Parameter-Shift Rule",
         hilbertDimension: "2^N complex amplitudes",
-        cyberUseCase: "Zero-Day Exploit & Key Decapsulation Anomaly Detection"
+        cyberUseCase: "Research prototype only; no validated threat-detection capability"
       },
       {
         id: "qsvm",
         name: "AegisQSVM",
-        type: "Quantum Support Vector Machine",
+        type: "Classical fidelity-kernel SVM simulation",
         featureMap: "Second-Order Pauli ZZ-Feature Map",
         kernel: "Quantum State Fidelity Overlap |<0| U_dagger U |0>|^2",
-        cyberUseCase: "Non-Linear High-Entropy Session Boundary Classification"
+        cyberUseCase: "Experimental classification on caller-supplied datasets; no production detection validation"
       },
       {
         id: "qrc",
         name: "AegisQRC",
-        type: "Quantum Reservoir Computing",
+        type: "Classical reservoir statevector simulation",
         dynamics: "Disordered Transverse-Field Ising Spin Glass Network",
         readout: "Tikhonov Ridge Regression Closed-Form Solver",
-        cyberUseCase: "Hardware Side-Channel Power Trace & Timing Forecasting"
+        cyberUseCase: "Synthetic feature experiments only; no hardware side-channel validation"
       },
       {
         id: "qgan",
         name: "AegisQGAN",
-        type: "Quantum Generative Adversarial Network",
+        type: "Classical statevector GAN prototype",
         generator: "Parameterized Ansatz Latent Superposition",
         discriminator: "Classical-Quantum Hybrid Evasion Evaluator",
-        cyberUseCase: "Post-Quantum Cryptography (ML-KEM / ML-DSA) Adversarial Stress-Testing"
+        cyberUseCase: "Synthetic vector generation only; not PQC implementation testing"
       },
       {
         id: "vqe",
         name: "AegisVQE",
-        type: "Variational Quantum Eigensolver for Lattice Cryptanalysis",
-        hamiltonian: "Lattice Shortest Vector Problem (SVP) Ising Spin Model",
+        type: "Binary subset variational simulator (not general SVP)",
+        hamiltonian: "Bounded binary non-zero subset objective; not integer-coefficient SVP",
         ansatz: "Hardware-Efficient Rotation & Entanglement Circuit",
-        cyberUseCase: "Post-Quantum Cryptographic Modulus & Lattice Hardness Margin Audit"
+        cyberUseCase: "Educational objective demonstration; no cryptanalytic capability established"
       }
     ]
   });
@@ -687,25 +758,34 @@ app.get("/api/quantum-ai/models", (req, res) => {
 
 // AI Synthesis & Explanation for Quantum Circuit Telemetry
 app.post("/api/quantum-ai/explain", async (req, res) => {
-  const { modelId, numQubits, layers, expectation, confidence, threatDetected } = req.body;
+  const body = req.body || {};
+  const modelId = typeof body.modelId === "string" ? body.modelId.slice(0, 32) : "unknown";
+  const numQubits = body.numQubits ?? 4;
+  const layers = body.layers ?? 2;
+  const expectation = body.expectation;
+  const confidence = body.confidence;
+  const threatDetected = body.threatDetected;
 
-  let explanation = `Quantum model ${modelId?.toUpperCase() || "AegisVQC"} operating on ${numQubits || 4} qubits with ${layers || 2} variational layers evaluated input telemetry in a ${1 << (numQubits || 4)}-dimensional Hilbert space.`;
-  
-  if (threatDetected) {
-    explanation += ` Expectation value ${expectation ?? 0.85} indicates high non-classical periodicity correlated with active quantum cryptanalysis (confidence: ${Math.round((confidence || 0.95) * 100)}%). Immediate transition to NIST FIPS 203 (ML-KEM-1024) recommended.`;
-  } else {
-    explanation += ` Expectation value ${expectation ?? -0.65} confirms normal distribution consistent with benign TLS 1.3 traffic adhering to post-quantum compliance standards.`;
+  if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 14 ||
+      !Number.isInteger(layers) || layers < 1 || layers > 8) {
+    return res.status(400).json({ error: "numQubits must be 1-14 and layers must be 1-8." });
   }
+  if ((expectation !== undefined && !Number.isFinite(expectation)) ||
+      (confidence !== undefined && (!Number.isFinite(confidence) || confidence < 0 || confidence > 1))) {
+    return res.status(400).json({ error: "Expectation and confidence inputs must be finite; confidence must be in [0, 1]." });
+  }
+
+  let explanation = `Classical simulator diagnostic for model ${modelId}, ${numQubits} qubits, ${layers} layers, and a statevector dimension of ${2 ** numQubits}. Supplied expectation: ${expectation ?? "not provided"}. Supplied confidence: ${confidence ?? "not provided"} (uncalibrated). Caller threat flag: ${Boolean(threatDetected)} (unverified input, not a detection verdict). No live attack, QPU execution, or PQC compliance is established.`;
 
   if (process.env.GEMINI_API_KEY) {
     try {
       const aiClient = getAiClient();
-      const prompt = `You are the Aegis Quantum Defense Engine. Provide a 2-3 sentence technical briefing for a cybersecurity operator.
+      const prompt = `Explain these classical statevector simulator outputs for a technical reader. Do not assert an active threat, secure state, quantum advantage, QPU execution, or calibrated probability. The caller-supplied threat flag is unverified.
 Model: ${modelId}
-Qubits: ${numQubits} (Hilbert dimension 2^${numQubits} = ${1 << (numQubits || 4)})
-Verdict: ${threatDetected ? "CRITICAL THREAT DETECTED" : "NOMINAL / SECURE"}
-Confidence: ${Math.round((confidence || 0.95) * 100)}%
-Briefly explain the quantum mechanics rationale (e.g. quantum phase estimation, entanglement entropy, or fidelity overlap) and recommended mitigation.`;
+Qubits: ${numQubits}; layers: ${layers}; statevector dimension: ${2 ** numQubits}
+Expectation: ${expectation ?? "not provided"}
+Confidence score: ${confidence ?? "not provided"} (uncalibrated)
+Caller threat flag: ${Boolean(threatDetected)} (unverified)`;
 
       const aiCall = aiClient.models.generateContent({
         model: "gemini-2.5-flash",
@@ -727,7 +807,8 @@ Briefly explain the quantum mechanics rationale (e.g. quantum phase estimation, 
 
   res.json({
     explanation,
-    status: "SUCCESS"
+    status: "SIMULATION_ONLY",
+    provenance: "SIMULATION"
   });
 });
 
@@ -747,11 +828,11 @@ async function startServer() {
     });
   }
 
-  httpServer.listen(PORT, "0.0.0.0", () => {
+  httpServer.listen(PORT, BIND_HOST, () => {
     console.log(`========================================================`);
     console.log(`[+] PALANTIR DASHBOARD LIVE`);
     console.log(`[+] Routing through shadow313 proxy on port ${PORT}...`);
-    console.log(`[+] Access UI at: http://127.0.0.1:${PORT}`);
+    console.log(`[+] Access UI at: http://${BIND_HOST}:${PORT}`);
     console.log(`========================================================`);
   });
 }

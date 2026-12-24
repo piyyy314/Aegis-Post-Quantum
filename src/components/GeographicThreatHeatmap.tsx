@@ -1,10 +1,9 @@
 /**
- * Real-Time Geographic Threat Heatmap Component for Aegis Honeypot Subsystem
- * Uses an SVG world map projection with coordinate translation, animated Bezier attack arcs,
- * threat intensity hotspots, and country leaderboard rankings.
+ * Geographic threat view. It intentionally displays no attack origins until a
+ * trusted IP geolocation provider is configured and supplies verified coordinates.
  */
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Globe,
   Flame,
@@ -36,105 +35,7 @@ export interface GeoThreatPoint {
   isp: string;
 }
 
-export const INITIAL_GEO_THREATS: GeoThreatPoint[] = [
-  {
-    id: "geo_ru",
-    country: "Russian Federation",
-    countryCode: "RU",
-    region: "Eastern Europe (Moscow)",
-    lat: 55.7558,
-    lon: 37.6173,
-    ip: "185.220.101.5",
-    activeAttacks: 142,
-    severity: "CRITICAL",
-    primaryVector: "SSH Hydra Brute-Force",
-    targetPort: 2222,
-    lastSeen: "Just now",
-    isp: "AS48092 Tor Exit Relay",
-  },
-  {
-    id: "geo_cn",
-    country: "China",
-    countryCode: "CN",
-    region: "East Asia (Shanghai)",
-    lat: 31.2304,
-    lon: 121.4737,
-    ip: "194.26.29.112",
-    activeAttacks: 98,
-    severity: "CRITICAL",
-    primaryVector: "Telnet Mirai Botnet Probe",
-    targetPort: 2323,
-    lastSeen: "2s ago",
-    isp: "AS4134 CHINANET Backbone",
-  },
-  {
-    id: "geo_us",
-    country: "United States",
-    countryCode: "US",
-    region: "North America (San Francisco)",
-    lat: 37.7749,
-    lon: -122.4194,
-    ip: "45.154.255.88",
-    activeAttacks: 64,
-    severity: "WARN",
-    primaryVector: "Web Honeytoken /.env Exfil",
-    targetPort: 80,
-    lastSeen: "5s ago",
-    isp: "AS14061 DigitalOcean LLC",
-  },
-  {
-    id: "geo_de",
-    country: "Germany",
-    countryCode: "DE",
-    region: "Western Europe (Frankfurt)",
-    lat: 50.1109,
-    lon: 8.6821,
-    ip: "89.248.165.77",
-    activeAttacks: 45,
-    severity: "WARN",
-    primaryVector: "Masscan SYN Port Sweep",
-    targetPort: 2222,
-    lastSeen: "12s ago",
-    isp: "AS24940 Hetzner Online GmbH",
-  },
-  {
-    id: "geo_ir",
-    country: "Iran",
-    countryCode: "IR",
-    region: "Middle East (Tehran)",
-    lat: 35.6892,
-    lon: 51.3890,
-    ip: "193.142.146.33",
-    activeAttacks: 38,
-    severity: "CRITICAL",
-    primaryVector: "SatCom Teleport Uplink Spoof",
-    targetPort: 2323,
-    lastSeen: "18s ago",
-    isp: "AS12880 TIC Telecommunication",
-  },
-  {
-    id: "geo_br",
-    country: "Brazil",
-    countryCode: "BR",
-    region: "South America (Sao Paulo)",
-    lat: -23.5505,
-    lon: -46.6333,
-    ip: "177.12.89.45",
-    activeAttacks: 27,
-    severity: "INFO",
-    primaryVector: "HTTP Admin Crawler",
-    targetPort: 3000,
-    lastSeen: "30s ago",
-    isp: "AS28573 CLARO S.A.",
-  },
-];
-
-// Target Gateway Coordinates (Ottawa Defense Sector)
-const TARGET_DEFENSE_GATEWAY = {
-  name: "Aegis Gateway (10.0.8.1)",
-  lat: 45.3401,
-  lon: -75.6312,
-};
+export const INITIAL_GEO_THREATS: GeoThreatPoint[] = [];
 
 // Coordinate Translation: Lat/Lon to SVG (W=900, H=450)
 function latLonToSvg(lat: number, lon: number, width = 900, height = 450) {
@@ -153,37 +54,14 @@ export const GeographicThreatHeatmap: React.FC<GeographicThreatHeatmapProps> = (
   onFirewallBlock,
 }) => {
   const [geoPoints, setGeoPoints] = useState<GeoThreatPoint[]>(INITIAL_GEO_THREATS);
-  const [selectedGeoId, setSelectedGeoId] = useState<string | null>("geo_ru");
+  const [selectedGeoId, setSelectedGeoId] = useState<string | null>(null);
   const [hoveredGeoId, setHoveredGeoId] = useState<string | null>(null);
-  const [isLiveActive, setIsLiveActive] = useState<boolean>(true);
-
-  // Target SVG Coordinates
-  const targetSvg = useMemo(() => {
-    return latLonToSvg(TARGET_DEFENSE_GATEWAY.lat, TARGET_DEFENSE_GATEWAY.lon);
-  }, []);
-
-  // Update attack counts from live honeypot logs
-  useEffect(() => {
-    if (logs.length === 0) return;
-
-    setGeoPoints(prev => {
-      return prev.map(pt => {
-        const matchingLogs = logs.filter(l => l.sourceIp === pt.ip);
-        if (matchingLogs.length > 0) {
-          return {
-            ...pt,
-            activeAttacks: pt.activeAttacks + matchingLogs.length,
-            lastSeen: "Just now",
-          };
-        }
-        return pt;
-      });
-    });
-  }, [logs]);
+  // No geolocation provider is connected. Source IPs are not mapped to countries or coordinates.
+  const targetSvg = useMemo<{ x: number; y: number } | null>(() => null, []);
 
   // Selected Threat Point
   const selectedPoint = useMemo(() => {
-    return geoPoints.find(p => p.id === selectedGeoId) || geoPoints[0];
+    return geoPoints.find(p => p.id === selectedGeoId) || null;
   }, [geoPoints, selectedGeoId]);
 
   return (
@@ -200,7 +78,7 @@ export const GeographicThreatHeatmap: React.FC<GeographicThreatHeatmapProps> = (
                 Geographic Threat Intelligence Heatmap
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Real-time SVG telemetry map projecting origin coordinates and attack vectors of honeypot connection attempts.
+                No trusted IP geolocation provider is connected. {logs.length} honeypot event records are available, but source IP addresses are not mapped to countries or coordinates.
               </p>
             </div>
           </div>
@@ -208,8 +86,8 @@ export const GeographicThreatHeatmap: React.FC<GeographicThreatHeatmapProps> = (
 
         <div className="flex items-center gap-3 font-mono text-xs">
           <div className="bg-[#040810] border border-white/10 px-3 py-1.5 rounded-lg flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-            <span className="text-slate-300">Live Satellite Feed: <b className="text-emerald-400">SYNCED</b></span>
+            <span className="w-2 h-2 rounded-full bg-amber-400" />
+            <span className="text-slate-300">Geolocation provider: <b className="text-amber-300">NOT CONFIGURED</b></span>
           </div>
         </div>
       </div>
@@ -220,20 +98,20 @@ export const GeographicThreatHeatmap: React.FC<GeographicThreatHeatmapProps> = (
         <div className="flex justify-between items-center mb-3 text-xs font-mono text-slate-400">
           <div className="flex items-center gap-2">
             <Crosshair className="w-4 h-4 text-[#14f7ff]" />
-            <span className="text-white font-bold uppercase">Promiscuous Honeynet Arc Projection</span>
+            <span className="text-white font-bold uppercase">Geolocation projection — unavailable</span>
           </div>
           <div className="flex items-center gap-4 text-[10.5px]">
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-red-500" />
-              Critical Threat Origin
+              <span className="w-2 h-2 rounded-full bg-slate-500" />
+              No verified threat origins
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              Elevated Recon
+              <span className="w-2 h-2 rounded-full bg-slate-500" />
+              No geolocation data
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#14f7ff]" />
-              Aegis Defense Gateway
+              <span className="w-2 h-2 rounded-full bg-slate-500" />
+              Gateway coordinates unavailable
             </span>
           </div>
         </div>
@@ -286,6 +164,7 @@ export const GeographicThreatHeatmap: React.FC<GeographicThreatHeatmapProps> = (
 
             {/* ANIMATED BEZIER ATTACK ARCS (Origin -> Aegis Gateway) */}
             {geoPoints.map(pt => {
+              if (!targetSvg) return null;
               const srcSvg = latLonToSvg(pt.lat, pt.lon);
               const controlX = (srcSvg.x + targetSvg.x) / 2;
               const controlY = Math.min(srcSvg.y, targetSvg.y) - 40;
@@ -311,13 +190,13 @@ export const GeographicThreatHeatmap: React.FC<GeographicThreatHeatmapProps> = (
             })}
 
             {/* AEGIS DEFENSE GATEWAY NODE (TARGET) */}
-            <g transform={`translate(${targetSvg.x}, ${targetSvg.y})`}>
+            {targetSvg && <g transform={`translate(${targetSvg.x}, ${targetSvg.y})`}>
               <circle r="18" fill="url(#cyanGlow)" className="animate-ping" opacity="0.6" />
               <circle r="8" fill="#14f7ff" stroke="#ffffff" strokeWidth="2" />
               <text x="12" y="4" fill="#14f7ff" fontSize="10" fontWeight="bold" fontFamily="monospace">
                 Aegis Gateway
               </text>
-            </g>
+            </g>}
 
             {/* THREAT ORIGIN HOTSPOT NODES */}
             {geoPoints.map(pt => {
@@ -404,17 +283,17 @@ export const GeographicThreatHeatmap: React.FC<GeographicThreatHeatmapProps> = (
         </div>
       </div>
 
-      {/* REGIONAL THREAT LEADERBOARD TABLE */}
+      {/* REGIONAL THREAT LEADERBOARD — empty until verified geolocation exists */}
       <div className="border border-blue-500/20 bg-[#060a13] rounded-xl p-5 shadow-2xl space-y-4">
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
             <Flame className="w-4 h-4 text-red-400" />
             <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
-              Geographic Attack Origin Leaderboard ({geoPoints.length} Regions)
+              Verified Geolocation Records ({geoPoints.length})
             </h3>
           </div>
           <span className="text-[10px] text-slate-400 font-mono">
-            Sorted by Active Probe Volume
+            No geolocation feed connected
           </span>
         </div>
 
@@ -432,7 +311,9 @@ export const GeographicThreatHeatmap: React.FC<GeographicThreatHeatmapProps> = (
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5 text-[11px] font-mono">
-              {geoPoints.map(pt => (
+              {geoPoints.length === 0 ? (
+                <tr><td colSpan={7} className="p-6 text-center text-slate-400">No verified geolocation records. Honeypot event IPs alone do not establish geographic origin.</td></tr>
+              ) : geoPoints.map(pt => (
                 <tr
                   key={pt.id}
                   onClick={() => setSelectedGeoId(pt.id)}

@@ -281,7 +281,12 @@ export class AegisQSVM {
     const n = matrix.length;
     if (n === 0) return 0;
     const work = matrix.map((row) => [...row]);
-    const scale = Math.max(1, ...work.flat().map((value) => Math.abs(value)));
+    let scale = 1;
+    for (const row of work) {
+      for (const value of row) {
+        scale = Math.max(scale, Math.abs(value));
+      }
+    }
     const tolerance = scale * 1e-10;
     let rank = 0;
     for (let column = 0; column < n && rank < n; column++) {

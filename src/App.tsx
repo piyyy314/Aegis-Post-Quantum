@@ -120,76 +120,32 @@ export default function App() {
     const vuln = auditResult.vulnerabilities[vulnIndex];
     if (!vuln) return;
 
-    const target = vuln.lineMatch;
-    const replacement = vuln.pqcReplacementCode || vuln.pqcReplacement;
-
-    if (!auditCode.includes(target)) {
-      console.warn("Target code line match not found in code editor.");
+    const replacement = vuln.replacementStatus === "APPROVED"
+      ? vuln.pqcReplacementCode?.trim() || ""
+      : "";
+    if (!replacement) {
+      setAuditError("No approved executable replacement is available. The finding remains open; follow the protocol-specific mitigation steps and re-audit after a reviewed change.");
       return;
     }
 
-    const newCode = auditCode.replace(target, replacement);
-    setAuditCode(newCode);
-
-    // Mark the vulnerability as remediated in state
-    const updatedVulnerabilities = auditResult.vulnerabilities.map((v, idx) => {
-      if (idx === vulnIndex) {
-        return { ...v, isRemediated: true };
-      }
-      return v;
-    });
-
-    const activeRisksCount = updatedVulnerabilities.filter(v => !v.isRemediated).length;
-    const totalCount = updatedVulnerabilities.length;
-    let newScore = 0;
-    if (totalCount > 0) {
-      newScore = Math.round((activeRisksCount / totalCount) * (originalRiskScore || auditResult.overallRiskScore || 0));
+    const target = vuln.lineMatch;
+    if (!target || !auditCode.includes(target)) {
+      setAuditError("The exact source match is no longer present. No source was changed.");
+      return;
     }
 
+    setAuditCode(auditCode.replace(target, replacement));
     setAuditResult({
       ...auditResult,
-      vulnerabilities: updatedVulnerabilities,
-      isVulnerable: activeRisksCount > 0,
-      overallRiskScore: newScore
+      assessmentStatus: "UNVERIFIED",
+      provenance: "MANUALLY_STAGED_UNVERIFIED",
+      vulnerabilities: auditResult.vulnerabilities.map((item, index) =>
+        index === vulnIndex
+          ? { ...item, isRemediated: false, replacementStatus: "APPLIED_UNVERIFIED" }
+          : item
+      )
     });
-
-    // Synchronize the remediation details inside local storage audit records
-    if (activeScanId) {
-      const updatedHistory = auditHistory.map(entry => {
-        if (entry.id === activeScanId) {
-          const updatedVulns = entry.vulnerabilities.map((v, idx) => {
-            if (idx === vulnIndex) {
-              return { ...v, isRemediated: true };
-            }
-            return v;
-          });
-
-          const repairMessage = `Exchanged weak algorithm "${vuln.algorithm}" with Post-Quantum ${vuln.pqcReplacement}`;
-          const isLoggedAlready = entry.remediationsPerformed.includes(repairMessage);
-          const ledger = isLoggedAlready 
-            ? entry.remediationsPerformed 
-            : [...entry.remediationsPerformed, repairMessage];
-
-          // Compute healed score
-          const activeRisksCount = updatedVulns.filter(v => !v.isRemediated).length;
-          let newScore = 0;
-          if (entry.initialVulnerabilitiesCount > 0) {
-            newScore = Math.round((activeRisksCount / entry.initialVulnerabilitiesCount) * entry.overallRiskScore);
-          }
-
-          return {
-            ...entry,
-            vulnerabilities: updatedVulns,
-            remediationsPerformed: ledger,
-            overallRiskScore: newScore,
-            isVulnerable: activeRisksCount > 0
-          };
-        }
-        return entry;
-      });
-      setAuditHistory(updatedHistory);
-      localStorage.setItem("aegis_audit_history", JSON.stringify(updatedHistory));
-    }
+    setAuditError("Draft replacement inserted. The finding remains open until a fresh independent audit verifies the updated source.");
   };
 
   const handleRemoveHistoryEntry = (id: string) => {
@@ -253,19 +209,13 @@ export default function App() {
     }
   };
 
-  const autoRemediateResult = (result: any, currentCode: string) => {
-    let newCode = currentCode;
-    const updatedVulns = result.vulnerabilities.map((v: any) => {
-      const target = v.lineMatch;
-      const replacement = v.pqcReplacementCode || v.pqcReplacement;
-      if (newCode.includes(target)) {
-        newCode = newCode.replace(target, replacement);
-        return { ...v, isRemediated: true };
-      }
-      return v;
-    });
-    return { newCode, updatedVulns };
-  };
+  const autoRemediateResult = (result: any, currentCode: string) => ({
+    newCode: currentCode,
+    updatedVulns: result.vulnerabilities.map((v: any) => ({
+      ...v,
+      isRemediated: false
+    }))
+  });
 
   const handleAuditSubmit = async () => {
     setIsAuditing(true);
@@ -318,6 +268,8 @@ export default function App() {
         rawTimestamp: Date.now(),
         overallRiskScore: finalResult.overallRiskScore,
         isVulnerable: finalResult.isVulnerable,
+        assessmentStatus: finalResult.assessmentStatus || "UNVERIFIED",
+        provenance: finalResult.provenance || "UNVERIFIED_INPUT",
         snippetName: snippetName,
         remediationsPerformed: autoRemediation 
           ? finalResult.vulnerabilities.filter((v: any) => v.isRemediated).map((v: any) => `Exchanged weak algorithm "${v.algorithm}" with Post-Quantum ${v.pqcReplacement}`)
@@ -509,9 +461,11 @@ export default function App() {
         // Desktop Notification Trigger - ONLY if user is navigated to a different tab
         if (document.hidden || document.visibilityState !== "visible") {
           if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-            const statusMessage = finalResult.isVulnerable 
-              ? `⚠️ DEGRADED STATE - ${finalResult.vulnerabilities.filter((v: any) => !v.isRemediated).length} quantum vulnerabilities detected!` 
-              : `✅ COMPLIANT - No quantum vulnerabilities identified.`;
+            const statusMessage = finalResult.assessmentStatus === "VERIFIED"
+              ? finalResult.isVulnerable
+                ? `VERIFIED FINDINGS - ${finalResult.vulnerabilities.filter((v: any) => !v.isRemediated).length} findings require review.`
+                : "VERIFIED REVIEW - no findings in the supplied assessment."
+              : `UNVERIFIED REVIEW - ${finalResult.vulnerabilities.length} findings returned; no compliance determination.`;
             
             new Notification("🛡️ Aegis Automated PQC Sweep Complete", {
               body: `Background audit finished with overall risk score of ${finalResult.overallRiskScore}/100.\nStatus: ${statusMessage}`,
@@ -561,7 +515,9 @@ export default function App() {
 AEGIS CYBERSECURITY SUITE - POST-QUANTUM CRYPTOGRAPHY AUDIT REPORT
 ======================================================================
 Generated on       : ${new Date().toLocaleString()} (Local Time)
-Overall Risk Score : ${auditResult.overallRiskScore}/100 [${auditResult.isVulnerable ? "VULNERABLE (DEGRADED STATE)" : "SECURE (COMPLIANT)"}]
+Overall Risk Score : ${auditResult.overallRiskScore}/100 [${auditResult.isVulnerable ? "FINDINGS REPORTED" : auditResult.assessmentStatus === "VERIFIED" ? "VERIFIED — NO FINDINGS" : "UNVERIFIED — REVIEW REQUIRED"}]
+Assessment Status : ${auditResult.assessmentStatus || "UNVERIFIED"}
+Evidence Provenance : ${auditResult.provenance || "UNVERIFIED_INPUT"}
 
 ----------------------------------------------------------------------
 REMEDIATION SUMMARY:
@@ -574,7 +530,7 @@ VULNERABILITY DETAILS LEDGER (${auditResult.vulnerabilities.length} issues detec
 `;
 
     if (auditResult.vulnerabilities.length === 0) {
-      report += `No post-quantum cryptographic vulnerabilities detected in this namespace.\n`;
+      report += `No supported heuristic pattern matched. This unverified review does not establish cryptographic safety or compliance.\n`;
     } else {
       auditResult.vulnerabilities.forEach((vuln, index) => {
         report += `${index + 1}. [${vuln.severity} RISK] ALGORITHM: ${vuln.algorithm}
@@ -1133,11 +1089,12 @@ End of Aegis Autonomous Audit Report.
                           <Cpu className={`w-4 h-4 transition-colors ${autoRemediation ? "text-[#14f7ff]" : "text-white/30"}`} />
                           <div>
                             <span className="block text-xs font-mono font-bold text-white uppercase tracking-wider">Automated Remediation</span>
-                            <span className="block text-[10px] text-slate-400 font-sans">Enable instant classical-to-PQC replacement overrides</span>
+                            <span className="block text-[10px] text-slate-400 font-sans">Disabled: unverified recommendations cannot edit source or mark findings remediated.</span>
                           </div>
                         </div>
                         <button
-                          onClick={() => setAutoRemediation(!autoRemediation)}
+                          onClick={() => setAutoRemediation(false)}
+                          disabled={true}
                           className={`w-11 h-6 rounded-full p-0.5 transition-colors duration-200 outline-none flex items-center shrink-0 cursor-pointer ${
                             autoRemediation ? "bg-cyan-500" : "bg-slate-800"
                           }`}
@@ -1306,38 +1263,40 @@ End of Aegis Autonomous Audit Report.
                       <div className="border border-[#14f7ff]/20 bg-[#060a13] rounded-lg p-4 flex flex-col md:flex-row items-stretch justify-between gap-4 font-mono">
                         <div className="flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
-                            <span className="text-[11px] font-bold uppercase text-[#14f7ff] mr-1">AI Compliance Appraisal</span>
+                            <span className="text-[11px] font-bold uppercase text-[#14f7ff] mr-1">Cryptographic Review</span>
                             {lastScanWasQuick && (
                               <span className="bg-[#14f7ff]/10 text-[#14f7ff] text-[9px] font-bold border border-[#14f7ff]/30 py-0.5 px-2 rounded uppercase tracking-wider animate-pulse">
                                 ⚡ MINIMAL SCAN (UNLOGGED)
                               </span>
                             )}
-                            {auditResult.isVulnerable ? (
-                              <span className="bg-red-950 text-red-400 text-[9px] font-bold border border-red-800 py-0.5 px-2 rounded uppercase tracking-wider">
-                                DEGRADED STATE
-                              </span>
-                            ) : (
-                              <span className="bg-emerald-950 text-emerald-400 text-[9px] font-bold border border-emerald-800 py-0.5 px-2 rounded uppercase tracking-wider">
-                                COMPLIANT
-                              </span>
-                            )}
+                            <span className={`text-[9px] font-bold border py-0.5 px-2 rounded uppercase tracking-wider ${
+                              auditResult.assessmentStatus === "VERIFIED"
+                                ? auditResult.isVulnerable
+                                  ? "bg-red-950 text-red-400 border-red-800"
+                                  : "bg-emerald-950 text-emerald-400 border-emerald-800"
+                                : "bg-amber-950 text-amber-300 border-amber-800"
+                            }`}>
+                              {auditResult.assessmentStatus === "VERIFIED"
+                                ? auditResult.isVulnerable ? "VERIFIED FINDINGS" : "VERIFIED — NO FINDINGS"
+                                : auditResult.assessmentStatus === "NOT_ASSESSED" ? "NOT ASSESSED" : "UNVERIFIED — REVIEW REQUIRED"}
+                            </span>
                           </div>
                           <p className="text-[11.5px] text-white/70 leading-relaxed font-sans">{auditResult.remediationSummary}</p>
                         </div>
 
                         {/* Visual Circular Risk rating */}
                         <div className="w-full md:w-36 flex flex-col items-center justify-center bg-[#070b1a] rounded p-3 border border-white/5 shrink-0 text-center">
-                          <span className="text-[9px] uppercase text-white/40 tracking-wider">Risk Score</span>
+                          <span className="text-[9px] uppercase text-white/40 tracking-wider">Reported Risk Score</span>
                           <span className={`text-4xl font-extrabold my-1 ${
                             auditResult.overallRiskScore > 75 
                               ? "text-red-500 drop-shadow-[0_0_8px_rgba(239,68,68,0.3)]" 
                               : auditResult.overallRiskScore > 35 
                               ? "text-amber-500" 
-                              : "text-emerald-400"
+                              : auditResult.assessmentStatus === "VERIFIED" ? "text-emerald-400" : "text-amber-400"
                           }`}>
                             {auditResult.overallRiskScore}
                           </span>
-                          <span className="text-[8.5px] text-white/50 uppercase leading-none">Vulnerability level</span>
+                          <span className="text-[8.5px] text-white/50 uppercase leading-none">Not a compliance certification</span>
                         </div>
                       </div>
 
@@ -1374,7 +1333,7 @@ End of Aegis Autonomous Audit Report.
                         {auditResult.vulnerabilities.length === 0 ? (
                           <div className="py-8 text-center bg-[#070b1a] rounded border border-white/5">
                             <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto mb-2" />
-                            <p className="font-mono text-xs text-slate-400">Zero cryptographic vulnerabilities detected in this namespace!</p>
+                            <p className="font-mono text-xs text-slate-400">No supported heuristic pattern matched. This unverified review does not establish cryptographic safety or compliance.</p>
                           </div>
                         ) : (
                           auditResult.vulnerabilities.map((vuln, index) => (
@@ -1384,7 +1343,7 @@ End of Aegis Autonomous Audit Report.
                                 <span className="font-bold text-white text-xs uppercase">{vuln.algorithm}</span>
                                 {vuln.isRemediated ? (
                                   <span className="bg-emerald-950 text-emerald-400 text-[9px] font-bold font-mono py-0.5 px-2 rounded border border-emerald-800 self-start animate-fade-in">
-                                    REMEDIATED & PQC COMPLIANT
+                                    REMEDIATION RECORDED — RE-AUDIT REQUIRED
                                   </span>
                                 ) : (
                                   <span className="bg-red-950 text-red-400 text-[9px] font-bold font-mono py-0.5 px-2 rounded border border-red-800 self-start">
@@ -1413,12 +1372,12 @@ End of Aegis Autonomous Audit Report.
                                   {!vuln.isRemediated && (
                                     <button
                                       onClick={() => handleApplyFix(index)}
-                                      disabled={!auditCode.includes(vuln.lineMatch)}
+                                      disabled={!auditCode.includes(vuln.lineMatch) || vuln.replacementStatus !== "APPROVED" || !vuln.pqcReplacementCode?.trim()}
                                       className="px-2.5 py-1 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/40 hover:border-emerald-500 disabled:opacity-45 disabled:hover:bg-emerald-500/5 disabled:hover:border-emerald-500/20 text-emerald-400 rounded text-[9.5px] font-mono uppercase tracking-wider transition-all flex items-center gap-1 cursor-pointer font-bold shrink-0 mt-1 md:mt-2"
-                                      title={auditCode.includes(vuln.lineMatch) ? "Automatically replace weak code segment with the PQC alternative" : "Legacy code segment not found in the editor"}
+                                      title={vuln.replacementStatus === "APPROVED" && vuln.pqcReplacementCode ? "Insert reviewed replacement; re-audit before marking remediated" : "No approved executable replacement is available"}
                                     >
                                       <CheckCircle2 className="w-3.5 h-3.5" />
-                                      Apply Fix
+                                      Insert Reviewed Code
                                     </button>
                                   )}
                                 </div>

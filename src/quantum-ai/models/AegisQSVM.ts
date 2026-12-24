@@ -193,22 +193,24 @@ export class AegisQSVM {
           // Zero/positive curvature still has feasible endpoint candidates.
           // Evaluate the dual objective at both bounds instead of skipping the pair.
           const sign = y[i] * y[j];
-          const f1 = y[i] * (errorI + this.bias) - alphaI * kii - sign * alphaJ * kij;
-          const f2 = y[j] * (errorJ + this.bias) - alphaJ * kjj - sign * alphaI * kij;
-          const lowerI = alphaI + sign * (alphaJ - lower);
-          const upperI = alphaI + sign * (alphaJ - upper);
-          const lowerObjective =
-            lowerI * f1 + lower * f2 +
-            0.5 * lowerI * lowerI * kii +
-            0.5 * lower * lower * kjj +
-            sign * lower * lowerI * kij;
-          const upperObjective =
-            upperI * f1 + upper * f2 +
-            0.5 * upperI * upperI * kii +
-            0.5 * upper * upper * kjj +
-            sign * upper * upperI * kij;
-          if (lowerObjective < upperObjective - epsilon) nextAlphaJ = lower;
-          else if (lowerObjective > upperObjective + epsilon) nextAlphaJ = upper;
+          const gradientI = trainingDecision(i) - this.bias;
+          const gradientJ = trainingDecision(j) - this.bias;
+          const dualObjectiveDelta = (candidateAlphaJ: number): number => {
+            const deltaJ = candidateAlphaJ - alphaJ;
+            const deltaI = sign * (alphaJ - candidateAlphaJ);
+            return deltaI + deltaJ
+              - deltaI * y[i] * gradientI
+              - deltaJ * y[j] * gradientJ
+              - 0.5 * (
+                deltaI * deltaI * kii +
+                2 * deltaI * deltaJ * sign * kij +
+                deltaJ * deltaJ * kjj
+              );
+          };
+          const lowerObjective = dualObjectiveDelta(lower);
+          const upperObjective = dualObjectiveDelta(upper);
+          if (lowerObjective > upperObjective + epsilon) nextAlphaJ = lower;
+          else if (upperObjective > lowerObjective + epsilon) nextAlphaJ = upper;
           else nextAlphaJ = alphaJ;
         }
         if (Math.abs(nextAlphaJ - alphaJ) < epsilon * (nextAlphaJ + alphaJ + epsilon)) continue;

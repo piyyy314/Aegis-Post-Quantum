@@ -233,6 +233,7 @@ export function IncidentReportGenerator({
         assessorName,
         organization,
         scope,
+        auditStatus: hasAuditResult ? "ASSESSED" : "UNASSESSED",
         executiveNotes,
         coverImageBase64: base64Cover,
         timelineChartBase64,
@@ -1103,6 +1104,7 @@ export function IncidentReportGenerator({
                         <option value="SECRET // RESTRICTED INFRASTRUCTURE">SECRET // RESTRICTED INFRASTRUCTURE</option>
                         <option value="CONFIDENTIAL // INTERNAL AUDIT">CONFIDENTIAL // INTERNAL AUDIT</option>
                         <option value="UNCLASSIFIED // FOR OFFICIAL USE ONLY">UNCLASSIFIED // FOR OFFICIAL USE ONLY</option>
+                        <option value="UNCLASSIFIED // DRAFT — NOT AN INCIDENT CERTIFICATION">UNCLASSIFIED // DRAFT — NOT AN INCIDENT CERTIFICATION</option>
                       </select>
                     </div>
 

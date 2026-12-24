@@ -155,6 +155,27 @@ export class FirewallManager {
   }
 }
 
+const SENSITIVE_REQUEST_HEADERS = new Set([
+  "authorization",
+  "proxy-authorization",
+  "cookie",
+  "set-cookie",
+  "x-api-key",
+  "api-key",
+  "x-auth-token",
+  "x-access-token",
+  "x-csrf-token",
+]);
+
+function redactRequestHeaders(headers: object): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(headers).map(([name, value]) => [
+      name,
+      SENSITIVE_REQUEST_HEADERS.has(name.toLowerCase()) ? "[REDACTED]" : value,
+    ]),
+  );
+}
+
 export class HoneypotEngine {
   private sshServer: net.Server | null = null;
   private telnetServer: net.Server | null = null;
@@ -599,7 +620,7 @@ export class HoneypotEngine {
         port: 3000,
         sourceIp: cleanIp,
         action: `HTTP ${req.method} request to decoy honeytoken: '${req.path}'`,
-        payload: `Path: ${req.path} | Headers: ${JSON.stringify(req.headers).slice(0, 140)}`,
+        payload: `Path: ${req.path} | Headers: ${JSON.stringify(redactRequestHeaders(req.headers)).slice(0, 140)}`,
         blocked: this.firewall.isBlocked(cleanIp),
         firewallRule: ruleInfo,
         severity: "CRITICAL"

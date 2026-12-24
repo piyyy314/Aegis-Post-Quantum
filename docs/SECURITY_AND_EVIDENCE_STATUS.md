@@ -35,3 +35,12 @@ A release is blocked until all of the following are true:
 5. Cryptographic key generation uses a real standards-conformant implementation with known-answer tests and cross-implementation interoperability tests.
 6. Benchmark values are produced by reproducible operations and report platform, provider, version, trial distribution, and raw evidence.
 7. QPU, production capture, and threat-detection claims are made only after their corresponding backends and validation evidence exist.
+
+
+## Operational security boundaries (2026-12-24)
+
+- **Host firewall rules:** the application's clear-all operation clears only the in-memory application block ledger. It does not inspect, remove, or verify operating-system firewall rules. During upgrades from older releases, separately review existing host rules with the platform's native firewall tooling; do not infer that they were removed by the dashboard.
+- **Rate limiting behind gateways:** the current API limiter is keyed to the observed client address and is a global service backstop, not a per-user quota. Clients behind a shared reverse proxy may share one address and therefore share the limit. Do not trust arbitrary client-supplied forwarding headers; configure a trusted proxy identity chain before relying on per-client attribution.
+- **Audit provenance:** AI-generated and offline heuristic audit results are marked UNVERIFIED. An empty finding list is not a clean bill of health or a FIPS compliance determination. PDF exports preserve that status.
+- **Remediation:** automatic source edits are disabled. No finding is marked remediated solely because an AI/heuristic recommendation was returned or inserted into the editor; a fresh independent audit is required.
+- **Honeypot telemetry:** request authentication, cookie, and API-key headers are redacted before persistence and Socket.IO broadcast.

@@ -47,6 +47,7 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
   const [shots, setShots] = useState<number>(0); // 0 = analytical statevector
   const [inferenceResult, setInferenceResult] = useState<QuantumInferenceResult | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [inferenceError, setInferenceError] = useState<string | null>(null);
 
   // Switch scenario
   const handleSelectScenario = (idx: number) => {
@@ -54,20 +55,29 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
     const scen = CYBER_SECURITY_DATASETS[idx];
     setFeatures(scen.samples[0].features.slice());
     setInferenceResult(null);
+    setInferenceError(null);
   };
 
   // Preset sample selection
   const handleLoadSample = (sampleIdx: number) => {
     const s = activeScenario.samples[sampleIdx];
     setFeatures(s.features.slice());
+    setInferenceError(null);
   };
 
   const handleExecute = () => {
     setIsRunning(true);
+    setInferenceError(null);
     setTimeout(() => {
-      const res = onRunInference(features, shots);
-      setInferenceResult(res);
-      setIsRunning(false);
+      try {
+        const res = onRunInference(features, shots);
+        setInferenceResult(res);
+      } catch (error: unknown) {
+        setInferenceResult(null);
+        setInferenceError(error instanceof Error ? error.message : "Inference failed. No result was produced.");
+      } finally {
+        setIsRunning(false);
+      }
     }, 80);
   };
 
@@ -82,6 +92,11 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
       <div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 text-amber-100 text-xs font-mono">
         SIMULATION ONLY — class labels and scores are outputs of a local classical simulator. They are not calibrated probabilities, validated threat detections, quantum-hardware results, or evidence of cryptographic compromise.
       </div>
+      {inferenceError && (
+        <div role="alert" className="mb-3 rounded-lg border border-red-500/40 bg-red-950/20 p-3 text-red-200 text-xs font-mono">
+          INFERENCE FAILED — {inferenceError}
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between border-b border-white/5 pb-3 gap-2">
         <div className="flex items-center gap-2">

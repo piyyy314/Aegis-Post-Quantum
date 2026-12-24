@@ -161,7 +161,7 @@ export function generateSyntheticCoverDataUrl(
   ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
   ctx.font = "bold 24px monospace";
   ctx.fillText(
-    isCritical ? "CRITICAL QUANTUM EXPOSURE" : isHigh ? "ELEVATED RISK POSTURE" : "PQC COMPLIANT SHIELD",
+    isCritical ? "CRITICAL QUANTUM EXPOSURE" : isHigh ? "ELEVATED RISK POSTURE" : "LOW REPORTED RISK — UNVERIFIED",
     centerX,
     830
   );
@@ -791,7 +791,7 @@ export async function generateIncidentReportPdf(
 
     doc.setFontSize(7);
     doc.text(
-      isCritical ? "CRITICAL RISK" : isHigh ? "ELEVATED RISK" : "PQC COMPLIANT",
+      !isVerifiedAudit ? "UNVERIFIED" : isCritical ? "CRITICAL RISK" : isHigh ? "ELEVATED RISK" : "NO OPEN FINDINGS",
       badgeX + 21,
       metaY + 28,
       { align: "center" }
@@ -1186,9 +1186,12 @@ export async function generateIncidentReportPdf(
         // Status badge
         doc.setFont("courier", "bold");
         doc.setFontSize(7);
-        if (vuln.isRemediated) {
+        if (vuln.isRemediated && isVerifiedAudit) {
           doc.setTextColor(16, 185, 129);
-          doc.text("[REMEDIATED & PQC COMPLIANT]", pageWidth - margin - 4, currentY + 6, { align: "right" });
+          doc.text("[REMEDIATION VERIFIED BY ASSESSMENT]", pageWidth - margin - 4, currentY + 6, { align: "right" });
+        } else if (vuln.isRemediated) {
+          doc.setTextColor(180, 120, 40);
+          doc.text("[REMEDIATION CLAIM — RE-AUDIT REQUIRED]", pageWidth - margin - 4, currentY + 6, { align: "right" });
         } else {
           doc.setTextColor(vR, vG, vB);
           doc.text(`[${vuln.severity} SEVERITY]`, pageWidth - margin - 4, currentY + 6, { align: "right" });

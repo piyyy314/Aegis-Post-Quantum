@@ -206,6 +206,20 @@ test("QSVM enforces the dual equality constraint with SMO pair updates", () => {
   assert.ok(result.supportVectorCount >= 1);
 });
 
+test("QSVM evaluates zero-curvature bounds and uses a deterministic majority tie-break", () => {
+  const model = new AegisQSVM(1, 1);
+  const dataset = [
+    { id: "a", features: [0], label: 0, category: "test", description: "negative one" },
+    { id: "b", features: [0], label: 0, category: "test", description: "negative two" },
+    { id: "c", features: [0], label: 1, category: "test", description: "positive" }
+  ];
+  const result = model.train(dataset, 30);
+  assert.ok(result.supportVectorCount > 0);
+  assert.ok(Math.abs(model.getDualEqualityResidual()) < 1e-8);
+  assert.ok(result.accuracy >= 66.6);
+  assert.equal(model.predict([0]).predictedClass, 0);
+});
+
 test("QSVM rejects empty, single-class, and non-finite datasets", () => {
   const model = new AegisQSVM(1, 1);
   assert.throws(() => model.train([]), /at least two samples/i);

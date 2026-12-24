@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   validate:
@@ -25,10 +25,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Regenerate lockfile from manifest and overrides
-        run: |
-          rm -f package-lock.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Dependency advisory gate
@@ -39,12 +35,3 @@ jobs:
         run: npm run lint
       - name: Production build
         run: npm run build
-      - name: Commit regenerated lockfile
-        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/aegis-p0-security-hardening'
-        run: |
-          git add package-lock.json
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'chore(deps): regenerate patched dependency lockfile'
-          git push

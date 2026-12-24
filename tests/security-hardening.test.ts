@@ -233,6 +233,12 @@ test("QSVM rejects empty, single-class, and non-finite datasets", () => {
   ]), /finite non-empty features/i);
 });
 
+test("QSVM rank estimation handles large matrices without argument-spread overflow", () => {
+  const model = new AegisQSVM(1, 1) as any;
+  const matrix = Array.from({ length: 400 }, () => new Array(400).fill(0));
+  assert.equal(model.estimateMatrixRank(matrix), 0);
+});
+
 test("QSVM inference does not claim calibrated confidence or quantum advantage", () => {
   const model = new AegisQSVM(1, 1);
   model.train([

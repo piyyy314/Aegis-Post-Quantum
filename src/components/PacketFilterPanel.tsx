@@ -105,7 +105,7 @@ function isValidIpv4Cidr(cidr: string): boolean {
   if (extra.length > 0 || ipv4ToUint32(network) === null) return false;
   const prefix = prefixText === undefined
     ? 32
-    : /^(?:0|[1-9]|[12]\\d|3[0-2])$/.test(prefixText)
+    : /^(?:0|[1-9]|[12]\d|3[0-2])$/.test(prefixText)
       ? Number(prefixText)
       : Number.NaN;
   return Number.isInteger(prefix) && prefix >= 0 && prefix <= 32;

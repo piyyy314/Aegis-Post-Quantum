@@ -137,7 +137,7 @@ export function HoneypotFirewall() {
     socket.on("application_block_ledger_cleared", () => {
       setFirewallRules([]);
       setStatus((prev) => ({ ...prev, bannedIpsCount: 0, applicationBlockLedgerCount: 0 }));
-      showToast("Application block ledger cleared; host firewall unchanged.", "success");
+      showToast("Application ledger cleared; host firewall untouched. Review legacy host rules separately.", "success");
     });
 
     return () => {

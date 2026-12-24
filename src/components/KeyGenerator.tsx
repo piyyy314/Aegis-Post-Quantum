@@ -17,73 +17,9 @@ export function KeyGenerator({ onKeyGenerated }: { onKeyGenerated?: () => void }
   const selectedAlgo = PQC_ALGORITHMS.find(a => a.id === selectedAlgoId) || PQC_ALGORITHMS[0];
 
   const triggerDerivation = () => {
-    setIsDeriving(true);
     setDerivedKey(null);
-
-    const steps = [
-      "📡 Pulling high-entropy random sequence from hardware socket...",
-      "🔢 Seed Expansion: Injecting seed into SHAKE-256 absorb function...",
-      "📐 Solving Learning-with-Errors (LWE) coordinate polynomials in modular dimension...",
-      "🧬 Fitting Gaussian error distributions into lattice matrices...",
-      "📦 Formatting Post-Quantum certificate: Packaging Public Matrix (A) and Secret Vector (s)...",
-      "🔒 Finalizing cryptographic container: Certifying PQC parameters with SHA3 checksum..."
-    ];
-
-    let current = 0;
-    setDerivationStep(steps[0]);
-
-    const interval = setInterval(() => {
-      current++;
-      if (current < steps.length) {
-        setDerivationStep(steps[current]);
-      } else {
-        clearInterval(interval);
-        finalizeKeypair();
-      }
-    }, 600);
-  };
-
-  const finalizeKeypair = () => {
-    // Generate simulated keys
-    const entropyBits = nistLevel === 1 ? 128 : nistLevel === 3 ? 192 : 256;
-    const keySize = selectedAlgo.pubKeySize;
-    const mockPubKeyHex = "-----BEGIN POST-QUANTUM PUBLIC KEY-----\n" +
-      btoa(Array.from({ length: 48 }, () => String.fromCharCode(Math.floor(Math.random() * 256))).join("")) + "\n" +
-      btoa(Array.from({ length: 48 }, () => String.fromCharCode(Math.floor(Math.random() * 256))).join("")) + "\n" +
-      "-----END POST-QUANTUM PUBLIC KEY-----";
-
-    const mockPrivKeyHex = "-----BEGIN POST-QUANTUM SECRET KEY-----\n" +
-      btoa(Array.from({ length: 48 }, () => String.fromCharCode(Math.floor(Math.random() * 256))).join("")) + "\n" +
-      btoa(Array.from({ length: 48 }, () => String.fromCharCode(Math.floor(Math.random() * 256))).join("")) + "\n" +
-      btoa(Array.from({ length: 48 }, () => String.fromCharCode(Math.floor(Math.random() * 256))).join("")) + "\n" +
-      "-----END POST-QUANTUM SECRET KEY-----";
-
-    const quantumLabels = {
-      1: "Robust (NIST Level 1 - 128-bit security equivalent)",
-      3: "Advanced (NIST Level 3 - 192-bit security equivalent)",
-      5: "Impenetrable (NIST Level 5 - 256-bit security equivalent)"
-    };
-
-    setDerivedKey({
-      id: "KEY-" + Math.random().toString(16).substring(2, 8).toUpperCase(),
-      algorithmName: selectedAlgo.name,
-      algorithmType: selectedAlgo.type,
-      timestamp: new Date().toLocaleTimeString(),
-      publicKeyHex: mockPubKeyHex,
-      privateKeyHex: mockPrivKeyHex,
-      keySizeBits: selectedAlgo.type === "KEM" ? nistLevel * 1024 : nistLevel * 2048,
-      entropyBits,
-      nistLevel,
-      generationSpeedMs: Math.floor(Math.random() * 12) + 2,
-      estimatedLifetime: nistLevel === 5 ? "50+ Years (Defeats CRQC/Shor's)" : "30 Years (Safe against standard Shor's algorithm)",
-      quantumCrackResistance: quantumLabels[nistLevel as 1 | 3 | 5] || "Quantum Defended"
-    });
-
-    if (onKeyGenerated) {
-      onKeyGenerated();
-    }
-
     setIsDeriving(false);
+    setDerivationStep("Unavailable: no validated FIPS 203/204/205 cryptographic provider is connected. This interface is a prototype only.");
   };
 
   const copyToClipboard = (text: string, label: string) => {
@@ -94,6 +30,10 @@ export function KeyGenerator({ onKeyGenerated }: { onKeyGenerated?: () => void }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="lg:col-span-12 rounded-xl border border-amber-500/40 bg-amber-950/20 p-4 text-amber-100 font-mono text-xs">
+        <strong>KEY GENERATION DISABLED — NOT A CRYPTOGRAPHIC PROVIDER.</strong>
+        <p className="mt-2 text-amber-100/80">This panel previously generated random-looking placeholder strings, not ML-KEM, ML-DSA, or SLH-DSA keypairs. Do not use or export keys from this prototype. Re-enable only after integrating a validated implementation with known-answer and interoperability tests.</p>
+      </div>
       {/* Parameters configuration */}
       <div className="lg:col-span-4 space-y-6">
         <div className="border border-[#14f7ff]/20 bg-[#0a0f1d]/80 rounded-xl p-5 shadow-2xl backdrop-blur-md">
@@ -162,7 +102,7 @@ export function KeyGenerator({ onKeyGenerated }: { onKeyGenerated?: () => void }
             {/* Derive Trigger */}
             <button
               onClick={triggerDerivation}
-              disabled={isDeriving}
+              disabled={true}
               className="w-full mt-4 flex items-center justify-center gap-2 bg-[#14f7ff]/10 hover:bg-[#14f7ff]/25 border border-[#14f7ff]/50 hover:border-[#14f7ff] text-[#14f7ff] py-3 rounded-md font-bold text-sm tracking-wider uppercase cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed uppercase"
             >
               {isDeriving ? (
@@ -173,7 +113,7 @@ export function KeyGenerator({ onKeyGenerated }: { onKeyGenerated?: () => void }
               ) : (
                 <>
                   <Key className="w-4 h-4" />
-                  Derive Quantum Keypair
+                  Key generation unavailable
                 </>
               )}
             </button>

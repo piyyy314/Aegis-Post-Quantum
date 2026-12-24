@@ -89,40 +89,40 @@ export const PRESET_BPF_RULES: Omit<BpfFilterRule, "id" | "createdAt" | "matched
   }
 ];
 
-export const INITIAL_WHITELIST_ENTRIES: WhitelistedIpEntry[] = [
-  {
-    id: "wl_1",
-    ipOrCidr: "127.0.0.1",
-    description: "Localhost Security Agent & Internal Diagnostics",
-    addedBy: "System (Default)",
-    createdAt: "Today 08:00",
-    expiration: "PERMANENT",
-    active: true,
-    bypassedCount: 142,
-  },
-  {
-    id: "wl_2",
-    ipOrCidr: "10.0.8.0/24",
-    description: "Aegis Admin & Command Console Subnet",
-    addedBy: "SecOps Lead (baalbek)",
-    createdAt: "Today 09:30",
-    expiration: "PERMANENT",
-    active: true,
-    bypassedCount: 89,
-  },
-  {
-    id: "wl_3",
-    ipOrCidr: "198.51.100.1",
-    description: "Internal SIEM Telemetry Aggregator Proxy",
-    addedBy: "SecOps Admin",
-    createdAt: "Yesterday",
-    expiration: "7_DAYS",
-    active: true,
-    bypassedCount: 34,
-  },
-];
+export const INITIAL_WHITELIST_ENTRIES: WhitelistedIpEntry[] = [];
 
-// Lightweight BPF expression parser/evaluator
+// Strict IPv4 helpers. Unsupported address families and malformed inputs fail closed.
+function ipv4ToUint32(ip: string): number | null {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return null;
+  const octets = parts.map((part) => /^\d{1,3}$/.test(part) ? Number(part) : -1);
+  if (octets.some((value) => value < 0 || value > 255)) return null;
+  return (((octets[0] << 24) >>> 0) + (octets[1] << 16) + (octets[2] << 8) + octets[3]) >>> 0;
+}
+
+function isValidIpv4Cidr(cidr: string): boolean {
+  const [network, prefixText, ...extra] = cidr.split("/");
+  if (extra.length > 0 || ipv4ToUint32(network) === null) return false;
+  const prefix = prefixText === undefined
+    ? 32
+    : /^(?:0|[1-9]|[12]\d|3[0-2])$/.test(prefixText)
+      ? Number(prefixText)
+      : Number.NaN;
+  return Number.isInteger(prefix) && prefix >= 0 && prefix <= 32;
+}
+
+function ipv4CidrContains(address: string, cidr: string): boolean {
+  if (!isValidIpv4Cidr(cidr)) return false;
+  const [network, prefixText] = cidr.split("/");
+  const addressValue = ipv4ToUint32(address);
+  const networkValue = ipv4ToUint32(network);
+  if (addressValue === null || networkValue === null) return false;
+  const prefix = prefixText === undefined ? 32 : Number(prefixText);
+  const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+  return (addressValue & mask) === (networkValue & mask);
+}
+
+// A deliberately constrained BPF-like evaluator. Unsupported syntax never matches.
 export function evaluateBpfFilter(packet: {
   sourceIp: string;
   destPort: number;
@@ -130,105 +130,95 @@ export function evaluateBpfFilter(packet: {
   protocol?: string;
   tcpFlags?: string[];
 }, expression: string): boolean {
-  if (!expression || !expression.trim()) return true;
+  if (typeof expression !== "string" || expression.length === 0 || expression.length > 256) return false;
+  const normalized = expression.toLowerCase().trim().replace(/\|\|/g, " or ").replace(/&&/g, " and ");
+  if (!normalized || /[()]/.test(normalized)) return false;
 
-  const expr = expression.toLowerCase().trim();
-  const clauses = expr.split(/\s+(or|\|\|)\s+/);
+  const groups = normalized.split(/\s+or\s+/);
+  if (groups.some((group) => !group.trim())) return false;
 
-  for (let clause of clauses) {
-    if (clause === "or" || clause === "||") continue;
-
-    let subMatch = true;
-    const andTerms = clause.split(/\s+(and|&&)\s+/);
-
-    for (let term of andTerms) {
-      if (term === "and" || term === "&&") continue;
-
-      let isNegated = false;
-      let cleanTerm = term.trim();
-      if (cleanTerm.startsWith("not ") || cleanTerm.startsWith("!")) {
-        isNegated = true;
-        cleanTerm = cleanTerm.replace(/^(not\s+|!\s*)/, "").trim();
-      }
-
-      let termResult = true;
-
-      if (cleanTerm.includes("dst port")) {
-        const portNum = parseInt(cleanTerm.replace(/.*dst port\s+/, ""), 10);
-        termResult = packet.destPort === portNum;
-      } else if (cleanTerm.includes("src port")) {
-        const portNum = parseInt(cleanTerm.replace(/.*src port\s+/, ""), 10);
-        termResult = packet.sourcePort === portNum;
-      } else if (cleanTerm.includes("port")) {
-        const portNum = parseInt(cleanTerm.replace(/.*port\s+/, ""), 10);
-        termResult = packet.destPort === portNum || packet.sourcePort === portNum;
-      } else if (cleanTerm.includes("src host") || cleanTerm.includes("src ip")) {
-        const host = cleanTerm.replace(/.*(src host|src ip)\s+/, "").trim();
-        termResult = packet.sourceIp === host;
-      } else if (cleanTerm.includes("host")) {
-        const host = cleanTerm.replace(/.*host\s+/, "").trim();
-        termResult = packet.sourceIp === host;
-      } else if (cleanTerm.includes("src net")) {
-        const net = cleanTerm.replace(/.*src net\s+/, "").trim();
-        if (net.includes("/8")) {
-          const prefix = net.split(".")[0];
-          termResult = packet.sourceIp.startsWith(prefix + ".");
-        } else if (net.includes("/16")) {
-          const prefix = net.split(".").slice(0, 2).join(".");
-          termResult = packet.sourceIp.startsWith(prefix + ".");
-        } else {
-          termResult = packet.sourceIp.startsWith(net.split("/")[0]);
-        }
-      } else if (cleanTerm.includes("tcp flags")) {
-        const flagName = cleanTerm.replace(/.*tcp flags\s+/, "").trim().toUpperCase();
-        termResult = packet.tcpFlags ? packet.tcpFlags.includes(flagName) : true;
-      } else if (cleanTerm.includes("ip proto tcp") || cleanTerm === "tcp") {
-        termResult = packet.protocol ? packet.protocol.toUpperCase().includes("TCP") || packet.protocol.toUpperCase().includes("SSH") || packet.protocol.toUpperCase().includes("TELNET") || packet.protocol.toUpperCase().includes("HTTP") : true;
-      } else if (cleanTerm.includes("ip proto udp") || cleanTerm === "udp") {
-        termResult = packet.protocol ? packet.protocol.toUpperCase().includes("UDP") : false;
-      }
-
-      if (isNegated) {
-        termResult = !termResult;
-      }
-
-      if (!termResult) {
-        subMatch = false;
-        break;
-      }
+  const evaluateTerm = (rawTerm: string): boolean => {
+    let term = rawTerm.trim();
+    if (!term) return false;
+    let negate = false;
+    if (/^(not\s+|!\s*)/.test(term)) {
+      negate = true;
+      term = term.replace(/^(not\s+|!\s*)/, "").trim();
+    }
+    const tokens = term.split(/\s+/);
+    let protocolQualifier: "tcp" | "udp" | null = null;
+    if (tokens[0] === "tcp" || tokens[0] === "udp") {
+      protocolQualifier = tokens.shift() as "tcp" | "udp";
+    } else if (tokens[0] === "ip" && tokens[1] === "proto" && (tokens[2] === "tcp" || tokens[2] === "udp")) {
+      protocolQualifier = tokens[2] as "tcp" | "udp";
+      tokens.splice(0, 3);
     }
 
-    if (subMatch) return true;
-  }
+    const protocol = (packet.protocol || "").toUpperCase();
+    const protocolMatches = protocolQualifier === "tcp"
+      ? ["TCP", "SSH", "SSHV2", "TELNET", "HTTP"].some((value) => protocol.includes(value))
+      : protocolQualifier === "udp"
+        ? protocol.includes("UDP")
+        : true;
 
-  return false;
+    let matched = false;
+    let recognized = false;
+
+    if (tokens.length === 0 && protocolQualifier) {
+      recognized = true;
+      matched = protocolMatches;
+    } else if (tokens.length === 3 && tokens[0] === "dst" && tokens[1] === "port") {
+      const port = Number(tokens[2]);
+      if (!Number.isInteger(port) || port < 0 || port > 65535) return false;
+      recognized = true;
+      matched = packet.destPort === port;
+    } else if (tokens.length === 3 && tokens[0] === "src" && tokens[1] === "port") {
+      const port = Number(tokens[2]);
+      if (!Number.isInteger(port) || port < 0 || port > 65535) return false;
+      recognized = true;
+      matched = packet.sourcePort === port;
+    } else if (tokens.length === 2 && tokens[0] === "port") {
+      const port = Number(tokens[1]);
+      if (!Number.isInteger(port) || port < 0 || port > 65535) return false;
+      recognized = true;
+      matched = packet.destPort === port || packet.sourcePort === port;
+    } else if (tokens.length === 3 && tokens[0] === "src" && (tokens[1] === "host" || tokens[1] === "ip")) {
+      if (ipv4ToUint32(tokens[2]) === null) return false;
+      recognized = true;
+      matched = packet.sourceIp === tokens[2];
+    } else if (tokens.length === 2 && tokens[0] === "host") {
+      if (ipv4ToUint32(tokens[1]) === null) return false;
+      recognized = true;
+      matched = packet.sourceIp === tokens[1];
+    } else if (tokens.length === 3 && tokens[0] === "src" && tokens[1] === "net") {
+      if (!isValidIpv4Cidr(tokens[2])) return false;
+      recognized = true;
+      matched = ipv4CidrContains(packet.sourceIp, tokens[2]);
+    } else if (tokens.length === 2 && tokens[0] === "flags") {
+      const validFlags = new Set(["fin", "syn", "rst", "psh", "ack", "urg", "ece", "cwr"]);
+      if (!validFlags.has(tokens[1])) return false;
+      recognized = true;
+      matched = Array.isArray(packet.tcpFlags) && packet.tcpFlags.some((flag) => flag.toLowerCase() === tokens[1]);
+    }
+
+    if (!recognized) return false;
+    matched = matched && protocolMatches;
+    return negate ? !matched : matched;
+  };
+
+  return groups.some((group) => {
+    const terms = group.split(/\s+and\s+/);
+    return terms.length > 0 && terms.every((term) => evaluateTerm(term));
+  });
 }
 
-// IP Whitelist Evaluator
+// IPv4 whitelist evaluator uses real subnet arithmetic; malformed CIDRs never match.
 export function isIpWhitelisted(ip: string, whitelist: WhitelistedIpEntry[]): boolean {
-  if (!ip) return false;
+  if (typeof ip !== "string" || ipv4ToUint32(ip.replace(/^::ffff:/, "").trim()) === null) return false;
   const cleanIp = ip.replace(/^::ffff:/, "").trim();
-
-  return whitelist.some(entry => {
-    if (!entry.active) return false;
-    const target = entry.ipOrCidr.trim();
-
-    if (target.includes("/")) {
-      const [prefix, bitsStr] = target.split("/");
-      const bits = parseInt(bitsStr, 10) || 24;
-      if (bits === 8) {
-        return cleanIp.startsWith(prefix.split(".")[0] + ".");
-      }
-      if (bits === 16) {
-        return cleanIp.startsWith(prefix.split(".").slice(0, 2).join(".") + ".");
-      }
-      if (bits === 24) {
-        return cleanIp.startsWith(prefix.split(".").slice(0, 3).join(".") + ".");
-      }
-      return cleanIp.startsWith(prefix);
-    }
-
-    return cleanIp === target;
+  return whitelist.some((entry) => {
+    if (!entry.active || typeof entry.ipOrCidr !== "string") return false;
+    return ipv4CidrContains(cleanIp, entry.ipOrCidr.trim());
   });
 }
 

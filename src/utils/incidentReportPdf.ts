@@ -987,7 +987,7 @@ export async function generateIncidentReportPdf(
       { label: "INITIAL RISK BASELINE", val: `${initialRisk}%`, color: [100, 116, 139] },
       { label: "PEAK QUANTUM THREAT", val: `${peakRisk}%`, color: peakRisk >= 70 ? [239, 68, 68] : [245, 158, 11] },
       { label: "ACTIVE DEFECTS ISOLATED", val: `${totalFlawsDetected} DETECTED`, color: [20, 247, 255] },
-      { label: "REMEDIATION DYNAMICS", val: `${totalRemediated} REMEDIATED`, color: [16, 185, 129] },
+      { label: isVerifiedAudit ? "VERIFIED REMEDIATIONS" : "UNVERIFIED REMEDIATION CLAIMS", val: `${totalRemediated} RECORDED`, color: isVerifiedAudit ? [16, 185, 129] : [180, 120, 40] },
     ];
 
     kpis.forEach((kpi, idx) => {

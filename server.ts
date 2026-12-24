@@ -419,8 +419,8 @@ function runOfflineComplianceAudit(code: string) {
     isVulnerable: findings.length > 0,
     overallRiskScore,
     remediationSummary: findings.length
-      ? "Heuristic matches were found. Review each exact source line and its cryptographic role; this scan does not prove exploitability or provide a complete software composition analysis."
-      : "No supported heuristic pattern matched. This is not a clean bill of health and does not establish that the code is cryptographically safe.",
+      ? "UNVERIFIED OFFLINE HEURISTIC REVIEW: supported patterns were flagged for manual review; this does not prove exploitability or provide a complete software composition analysis."
+      : "UNVERIFIED OFFLINE HEURISTIC REVIEW: no supported pattern matched. This does not establish cryptographic safety or compliance.",
     vulnerabilities: findings,
     limitations: [
       "Substring and line-pattern scanning only; no AST or data-flow analysis.",
@@ -522,8 +522,12 @@ app.post("/api/audit-code", async (req, res) => {
           }))
         : [];
       res.setHeader("Content-Type", "application/json");
+      const aiSummary = typeof parsed.remediationSummary === "string" ? parsed.remediationSummary.trim() : "";
       res.json({
         ...parsed,
+        remediationSummary: aiSummary
+          ? `UNVERIFIED AI REVIEW: ${aiSummary} This output is not a validated scan or compliance determination.`
+          : "UNVERIFIED AI REVIEW: no validated scan or compliance determination is available.",
         vulnerabilities,
         assessmentStatus: "UNVERIFIED",
         provenance: "AI_GENERATED_FROM_UNVERIFIED_INPUT",

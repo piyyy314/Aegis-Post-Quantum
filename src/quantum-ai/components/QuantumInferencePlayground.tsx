@@ -47,6 +47,7 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
   const [shots, setShots] = useState<number>(0); // 0 = analytical statevector
   const [inferenceResult, setInferenceResult] = useState<QuantumInferenceResult | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [inferenceError, setInferenceError] = useState<string | null>(null);
 
   // Switch scenario
   const handleSelectScenario = (idx: number) => {
@@ -54,20 +55,29 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
     const scen = CYBER_SECURITY_DATASETS[idx];
     setFeatures(scen.samples[0].features.slice());
     setInferenceResult(null);
+    setInferenceError(null);
   };
 
   // Preset sample selection
   const handleLoadSample = (sampleIdx: number) => {
     const s = activeScenario.samples[sampleIdx];
     setFeatures(s.features.slice());
+    setInferenceError(null);
   };
 
   const handleExecute = () => {
     setIsRunning(true);
+    setInferenceError(null);
     setTimeout(() => {
-      const res = onRunInference(features, shots);
-      setInferenceResult(res);
-      setIsRunning(false);
+      try {
+        const res = onRunInference(features, shots);
+        setInferenceResult(res);
+      } catch (error: unknown) {
+        setInferenceResult(null);
+        setInferenceError(error instanceof Error ? error.message : "Inference failed. No result was produced.");
+      } finally {
+        setIsRunning(false);
+      }
     }, 80);
   };
 
@@ -79,6 +89,14 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
 
   return (
     <div className="bg-[#060a13] border border-blue-500/20 rounded-xl p-5 flex flex-col justify-between gap-5 select-none shadow-2xl">
+      <div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 text-amber-100 text-xs font-mono">
+        SIMULATION ONLY — class labels and scores are outputs of a local classical simulator. They are not calibrated probabilities, validated threat detections, quantum-hardware results, or evidence of cryptographic compromise.
+      </div>
+      {inferenceError && (
+        <div role="alert" className="mb-3 rounded-lg border border-red-500/40 bg-red-950/20 p-3 text-red-200 text-xs font-mono">
+          INFERENCE FAILED — {inferenceError}
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between border-b border-white/5 pb-3 gap-2">
         <div className="flex items-center gap-2">
@@ -172,7 +190,7 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
           >
             <option value={0}>Analytical Statevector (Exact)</option>
             <option value={1024}>1,024 Shots (Monte Carlo Detector)</option>
-            <option value={4096}>4,096 Shots (High Precision QPU)</option>
+            <option value={4096}>4,096 simulator samples</option>
           </select>
         </div>
 
@@ -216,23 +234,22 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
                   }`}
                 >
                   {inferenceResult.predictedClass === 1
-                    ? "CRITICAL QUANTUM THREAT DETECTED"
-                    : "BENIGN / NOMINAL CRYPTOGRAPHIC STATE"}
+                    ? "SIMULATED CLASS 1 — NOT A THREAT VERDICT"
+                    : "SIMULATED CLASS 0 — NOT A SECURITY VERDICT"}
                 </span>
                 <p className="text-[11px] text-slate-400 font-sans">
-                  Quantum Model Expectation: <b>{inferenceResult.quantumExpectation}</b> (Confidence:{" "}
+                  Simulator expectation: <b>{inferenceResult.quantumExpectation}</b> (Uncalibrated score:{" "}
                   <b>{(inferenceResult.confidence * 100).toFixed(1)}%</b>)
                 </p>
               </div>
             </div>
 
-            {/* Quantum Advantage Badge */}
             <div className="flex items-center gap-2 font-mono text-[10px]">
-              <span className="bg-[#14f7ff]/10 border border-[#14f7ff]/30 text-[#14f7ff] px-2.5 py-1 rounded">
-                Hilbert Space Scale: <b>{inferenceResult.quantumAdvantageRatio}x</b>
+              <span className="bg-amber-950/60 border border-amber-800/40 text-amber-300 px-2.5 py-1 rounded">
+                Execution: <b>Classical statevector simulator</b>
               </span>
               <span className="bg-purple-950/60 border border-purple-800/40 text-purple-300 px-2.5 py-1 rounded">
-                QPU Execution: <b>{inferenceResult.inferenceTimeMs} ms</b>
+                Local runtime: <b>{inferenceResult.inferenceTimeMs.toFixed(3)} ms</b>
               </span>
             </div>
           </div>
@@ -240,7 +257,7 @@ export const QuantumInferencePlayground: React.FC<QuantumInferencePlaygroundProp
           {/* Basis State Probability Distribution Chart */}
           <div>
             <div className="flex justify-between items-center mb-1.5 font-mono text-[10px] text-slate-400">
-              <span>Superposition Basis State Probabilities (|0000⟩ to |1111⟩)</span>
+              <span>Statevector basis probabilities — classical simulation</span>
               <span>Von Neumann S: {inferenceResult.entanglementEntropy.toFixed(3)} bits</span>
             </div>
 
